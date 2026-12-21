@@ -1,0 +1,11 @@
+# Python caches
+__pycache__/
+*.pyc
+
+# Local instance config and rendered output (copy config.example/ to config/)
+/config/
+/.rendered/
+/ssh/config
+
+# OS files
+.DS_Store

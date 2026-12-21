@@ -1,0 +1,49 @@
+# Synthetic example routes for another Otti homelab.
+format: 1
+portal: true
+metrics: true
+session_cookie: homelab_ingress_session
+traefik_label: homelab.ingress.managed
+wildcard_cert: false
+reserved_hostnames: [reserved-app]
+oidc_clients:
+  - id: example
+    name: Example app
+    secret_hash: '$pbkdf2-sha512$310000$example$placeholder'
+    route: app
+    redirect_path: /oauth2/callback
+    require_pkce: true
+protected_routes:
+  - route: demo
+    hostname: demo
+    via: traefik
+    access: browser-mfa
+    allow_mfa_bypass: false
+routes:
+  - name: app
+    hostname: app.example.com
+    access: browser-mfa
+    via: traefik
+    target:
+      host: control-01
+      port: 8080
+    mfa_bypass_paths: [/static/*]
+    probe_path: /health/
+    probe_service: app-probe
+
+  - compose:
+      project: demo
+      service: demo
+      port: 8081
+    hostname: demo.example.com
+    access: browser-mfa
+    via: traefik
+
+  - name: direct
+    hostname: direct.example.com
+    access: native
+    native_reason: Clients authenticate against the service themselves.
+    via: direct
+    target:
+      host: worker-01
+      port: 9000

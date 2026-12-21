@@ -1,0 +1,129 @@
+name: observability
+
+services:
+  loki:
+    image: grafana/loki:3.7.11
+    container_name: loki
+    labels:
+      io.otti.metadata.designation: observability
+      io.otti.metadata.access_scope: private
+      io.otti.metadata.lan_url: http://${HOST_LAN_IP:?}:3100/
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    user: "10001:10001"
+    volumes:
+      - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - /data/observability/loki:/loki
+    # Not bound to the EasyTier address: at boot the tun device can appear after
+    # Docker starts, and a failed bind leaves the container exited(255).
+    ports:
+      - "3100:3100"
+    networks:
+      - observability
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    container_name: blackbox
+    labels:
+      io.otti.metadata.designation: observability
+      io.otti.metadata.access_scope: private
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      # Directory mount: Git replaces files with new inodes; a single-file bind
+      # keeps the old inode until the container is recreated.
+      - ./blackbox:/etc/blackbox:ro
+    networks:
+      - observability
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    labels:
+      io.otti.metadata.designation: observability
+      io.otti.metadata.access_scope: private
+      io.otti.metadata.lan_url: http://${HOST_LAN_IP:?}:9090/
+      io.otti.depends_on.blackbox.target: blackbox
+      io.otti.depends_on.blackbox.note: probe targets
+    restart: unless-stopped
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+      - --storage.tsdb.wal-compression
+      - --web.enable-remote-write-receiver
+      - --web.enable-lifecycle
+      - --web.external-url=http://${HOST_MESH_IP:?}:9090
+    volumes:
+      # Directory mount: Git replaces files with new inodes, which a single-file
+      # bind mount would not see until the container is recreated.
+      - ./prometheus:/etc/prometheus:ro
+      - /data/observability/prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - observability
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: grafana
+    labels:
+      io.otti.metadata.designation: observability
+      io.otti.metadata.access_scope: public
+      io.otti.metadata.lan_url: http://${HOST_LAN_IP:?}:3000/
+      io.otti.depends_on.prometheus.target: prometheus
+      io.otti.depends_on.loki.target: loki
+      io.otti.depends_on.authelia.target: svc:${INGRESS_EDGE_HOST:?}/homelab-ingress-auth/authelia
+      io.otti.depends_on.authelia.note: OIDC login
+    restart: unless-stopped
+    user: "472:472"
+    depends_on:
+      - loki
+      - prometheus
+    environment:
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:?}
+      GF_SERVER_DOMAIN: ${GRAFANA_DOMAIN:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # Temporary for bring-up: set to "true" once OIDC login is verified.
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Authelia
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${GRAFANA_OIDC_SECRET}
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email groups
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://${PORTAL_HOST:?}/api/oidc/authorization
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://login.${ZONE:?}/api/oidc/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: https://${PORTAL_HOST:?}/api/oidc/userinfo
+      GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
+      GF_AUTH_GENERIC_OAUTH_AUTH_STYLE: InHeader
+      # Only the Authelia admin group maps to Grafana Admin. Self-sign-up is
+      # off, so a visitor without an explicitly created Grafana account cannot
+      # obtain the Viewer fallback.
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(groups[*], 'admin') && 'Admin' || 'Viewer'"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      # The UI is meant to be used through the configured public Grafana URL.
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_STRICT_TRANSPORT_SECURITY: "true"
+      GF_LOG_MODE: console
+      # Alert delivery (provisioning/alerting/notifications.yaml); secret in .env.
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:?set ALERT_WEBHOOK_URL in .env}
+      # Notification templates format times with .Local.
+      TZ: UTC
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/home.json
+    volumes:
+      - /data/observability/grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    networks:
+      - observability
+
+networks:
+  observability:
+    name: observability

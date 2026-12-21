@@ -1,0 +1,7 @@
+// NVIDIA GPU metrics from the gpu-exporter sidecar (loopback).
+prometheus.scrape "gpu" {
+  targets         = [{ "__address__" = "127.0.0.1:9835" }]
+  job_name        = "integrations/nvidia-gpu"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}

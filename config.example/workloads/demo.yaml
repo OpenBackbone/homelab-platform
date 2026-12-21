@@ -1,0 +1,6 @@
+format: 1
+image: demo:sha-000000000001
+host: control-01
+build_on: worker-01
+env:
+  DEMO_MESSAGE: hello

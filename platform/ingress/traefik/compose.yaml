@@ -1,0 +1,77 @@
+# Private ingress routing; declarations pair with Compose project and agent
+# nodes. No Otti route is declared.
+# Instance-specific environment comes from the rendered ingress/traefik/.env.
+name: homelab-ingress-routing
+services:
+  traefik:
+    image: traefik:v3.8.0
+    labels:
+      io.otti.metadata.designation: ingress-routing
+      io.otti.metadata.access_scope: private
+      io.otti.metadata.mesh_url: http://${INGRESS_BIND_IP:?}:18081/dashboard/
+      io.otti.depends_on.docker-metadata.target: docker-metadata
+      io.otti.depends_on.docker-metadata.note: docker provider tcp://docker-metadata:2375
+      io.otti.depends_on.easytier.target: easytier/easytier
+      io.otti.depends_on.easytier.note: listens on the mesh address only
+    restart: unless-stopped
+    command:
+      - --entrypoints.ingress.address=:8080
+      - --entrypoints.ingress.asdefault=true
+      - --entrypoints.ingress.http.middlewares=public-edge@file
+      - --entrypoints.ingress.forwardedheaders.trustedips=${INGRESS_EDGE_IP:?}/32
+      - --entrypoints.management.address=:8083
+      - --entrypoints.management.http.middlewares=public-edge@file
+      - --api=true
+      - --api.dashboard=true
+      - --api.insecure=false
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.docker=true
+      - --providers.docker.endpoint=tcp://docker-metadata:2375
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.constraints=Label(`${INGRESS_MANAGED_LABEL:-homelab.ingress.managed}`,`true`)
+      - --providers.docker.network=homelab-ingress
+      - --entrypoints.health.address=127.0.0.1:8082
+      - --ping=true
+      - --ping.entrypoint=health
+      # Prometheus metrics on their own entrypoint, published on host loopback
+      # only, for the local observability agent. No routers attach to it.
+      - --entrypoints.metrics.address=:8084
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entrypoint=metrics
+      - --metrics.prometheus.addrouterslabels=true
+      - --metrics.prometheus.addserviceslabels=true
+    depends_on: [docker-metadata]
+    ports:
+      - "${INGRESS_BIND_IP:?}:18080:8080"
+      - "${INGRESS_BIND_IP:?}:18081:8083"
+      - "127.0.0.1:18084:8084"
+    volumes:
+      - /data/homelab-ingress/traefik:/etc/traefik/dynamic:ro
+    networks: [apps, control]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, traefik, healthcheck, --ping=true, --ping.entrypoint=health, --entrypoints.health.address=127.0.0.1:8082]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+  docker-metadata:
+    image: tecnativa/docker-socket-proxy:lts@sha256:be1ac64f33bd82043beb504822a17ba6b71668ea1ad7cf51a9a01d27bb7ab047
+    labels:
+      io.otti.metadata.designation: ingress-docker-proxy
+      io.otti.metadata.access_scope: private
+    restart: unless-stopped
+    environment:
+      CONTAINERS: '1'
+      EVENTS: '1'
+      PING: '1'
+      VERSION: '1'
+      POST: '0'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [control]
+    security_opt: [no-new-privileges:true]
+networks:
+  apps:
+    name: homelab-ingress
+  control:
+    internal: true

@@ -1,0 +1,8 @@
+# Deployment manifest for otti-server. Host, target and checkout come from
+# config/workloads/otti-server.yaml; do not copy them here.
+compose: compose.yaml
+data:
+  - {path: /data/otti-server, mode: "0700", owner: "65532:65532"}
+wait: 120
+health:
+  - {url: "http://${target_ip}:8787/v1/meta", timeout: 60}

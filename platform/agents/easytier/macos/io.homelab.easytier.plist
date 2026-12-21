@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.homelab.easytier</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/easytier-core</string>
+        <string>--config-file</string>
+        <string>/usr/local/etc/easytier/mesh.toml</string>
+        <string>--no-listener</string>
+        <string>--rpc-portal</string>
+        <string>127.0.0.1:15888</string>
+        <string>--console-log-level</string>
+        <string>error</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>WorkingDirectory</key>
+    <string>/usr/local/etc/easytier</string>
+    <key>StandardOutPath</key>
+    <string>/var/log/easytier.log</string>
+    <key>StandardErrorPath</key>
+    <string>/var/log/easytier.log</string>
+</dict>
+</plist>

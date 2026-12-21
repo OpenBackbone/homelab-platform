@@ -1,0 +1,5 @@
+# Synthetic example local probes; external probes derive from routes.yaml.
+format: 1
+probes:
+  - {service: local-http, host: control-01, address: mesh, port: 8080, scheme: http, path: /, module: http_2xx}
+  - {service: local-tcp, host: worker-01, port: 9000, module: tcp_connect}

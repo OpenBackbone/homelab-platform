@@ -1,0 +1,35 @@
+// Edge host only: Caddy metrics from its loopback admin endpoint.
+prometheus.scrape "caddy" {
+  targets         = [{ "__address__" = "127.0.0.1:2019" }]
+  job_name        = "integrations/caddy"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.caddy.receiver]
+}
+
+// Caddy labels requests with `host` (the Host header). That name collides with
+// the agent's external host label, which remote_write never
+// overrides, so move it to `site`. Scanners hitting the public IP send random
+// Host headers; fold anything outside the served zone into "_other" so they
+// cannot mint a new series each.
+prometheus.relabel "caddy" {
+  forward_to = [prometheus.remote_write.central.receiver]
+
+  rule {
+    source_labels = ["host"]
+    regex         = "(.+)"
+    target_label  = "site"
+    replacement   = "_other"
+  }
+
+  rule {
+    source_labels = ["host"]
+    regex         = "((.+\\.)?__ZONE_REGEX__)"
+    target_label  = "site"
+    replacement   = "$1"
+  }
+
+  rule {
+    action = "labeldrop"
+    regex  = "host"
+  }
+}

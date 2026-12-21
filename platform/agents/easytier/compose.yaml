@@ -1,0 +1,37 @@
+name: easytier
+
+services:
+  easytier:
+    image: ${EASYTIER_IMAGE:-easytier/easytier:latest}
+    pull_policy: always
+    container_name: easytier-service
+    labels:
+      io.otti.metadata.designation: infra
+      io.otti.metadata.access_scope: private
+      io.otti.metadata.container_name: easytier-service
+      io.otti.depends_on.easytier-public.target: svc:${INGRESS_EDGE_HOST:?}/easytier/easytier
+      io.otti.depends_on.easytier-public.note: peer tcp://${INGRESS_EDGE_PUBLIC_IP:?}:11010
+    network_mode: host
+    # Preserve the existing container's permissions during the Compose migration.
+    privileged: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    command: ["--config-file", "/etc/easytier/config.toml", "--rpc-portal", "${EASYTIER_RPC_PORTAL:-127.0.0.1:15888}"]
+    volumes:
+      - type: bind
+        source: ${EASYTIER_CONFIG_FILE:-/data/easytier/mesh.toml}
+        target: /etc/easytier/config.toml
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "easytier-cli", "node", "info"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

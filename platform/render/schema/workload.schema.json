@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "host"],
+  "properties": {
+    "format": {"type": "integer", "const": 1},
+    "host": {"$ref": "#/$defs/token"},
+    "build_on": {"$ref": "#/$defs/token"},
+    "image": {"$ref": "#/$defs/token"},
+    "mode": {"enum": ["pipeline", "manual", "scaffold"]},
+    "reason": {"type": ["string", "null"]},
+    "workflow": {"type": "string", "pattern": "^[A-Za-z0-9._-]+\\.yml$"},
+    "env": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "additionalProperties": {"type": "string"}
+    },
+    "scrape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["job", "port"],
+      "properties": {
+        "job": {"$ref": "#/$defs/token"},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "labels": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/token"},
+          "additionalProperties": {"type": "string"}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["mode"],
+        "properties": {"mode": {"enum": ["manual", "scaffold"]}}
+      },
+      "then": {
+        "required": ["reason"],
+        "properties": {
+          "reason": {"type": "string", "pattern": "\\S"}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "token": {"type": "string", "pattern": "^\\S+$"}
+  }
+}

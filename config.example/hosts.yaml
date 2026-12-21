@@ -1,0 +1,69 @@
+# Synthetic example hosts for another Otti homelab.
+format: 1
+hosts:
+  - id: edge-01
+    alias: edge
+    kind: machine
+    public: 203.0.113.10
+    mesh: 198.51.100.1
+    ssh:
+      user: root
+      address: public
+
+  - id: control-01
+    alias: ctrl
+    kind: vm
+    parent: edge-01
+    lan: 192.0.2.10
+    mesh: 198.51.100.10
+    ssh:
+      user: deploy
+      address: lan
+      identity_file: ~/.ssh/example_key
+    deploy:
+      user: deploy
+      address: lan
+      checkout: /srv/app
+    otti:
+      grafana: control
+      server: lan
+      collectors:
+        - type: docker
+
+  - id: worker-01
+    alias: worker
+    kind: vm
+    parent: edge-01
+    lan: 192.0.2.20
+    mesh: 198.51.100.20
+    ssh:
+      user: deploy
+      address: lan
+    deploy:
+      user: deploy
+      address: mesh
+      checkout: /srv/deploy
+    otti:
+      grafana: worker
+      server: mesh
+      collectors:
+        - type: docker
+      native_services:
+        - name: tool-service
+          route: direct
+          metadata:
+            designation: tool
+            access_scope: public
+
+  - id: sensor-01
+    kind: device
+    lan: 192.0.2.30
+    otti:
+      inventory:
+        metadata:
+          designation: device
+          access_scope: private
+        ttl_seconds: 3600
+        transport:
+          type: adb
+          target: mdns:adb-example-device

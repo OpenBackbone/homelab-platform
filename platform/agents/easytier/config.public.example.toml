@@ -1,0 +1,9 @@
+# Public node: accepts home-node connections, with no connection to itself.
+hostname = "public-node"
+ipv4 = "198.51.100.2/24"
+dhcp = false
+listeners = ["tcp://0.0.0.0:11010", "udp://0.0.0.0:11010"]
+
+[network_identity]
+network_name = "homelab-mesh"
+network_secret = "CHANGE_ME"

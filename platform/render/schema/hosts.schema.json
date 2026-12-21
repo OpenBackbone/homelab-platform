@@ -1,0 +1,589 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "hosts"
+  ],
+  "properties": {
+    "format": {
+      "type": "integer",
+      "const": 1
+    },
+    "hosts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/host"
+      }
+    }
+  },
+  "$defs": {
+    "token": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "nonempty": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "ipv4": {
+      "type": "string",
+      "format": "ipv4"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$"
+    },
+    "address": {
+      "enum": [
+        "lan",
+        "mesh",
+        "public"
+      ]
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/name"
+        },
+        "alias": {
+          "$ref": "#/$defs/name"
+        },
+        "kind": {
+          "enum": [
+            "machine",
+            "vm",
+            "device"
+          ]
+        },
+        "parent": {
+          "$ref": "#/$defs/token"
+        },
+        "public": {
+          "$ref": "#/$defs/ipv4"
+        },
+        "lan": {
+          "$ref": "#/$defs/ipv4"
+        },
+        "mesh": {
+          "$ref": "#/$defs/ipv4"
+        },
+        "ssh": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "user",
+            "address"
+          ],
+          "properties": {
+            "user": {
+              "$ref": "#/$defs/token"
+            },
+            "address": {
+              "$ref": "#/$defs/address"
+            },
+            "identity_file": {
+              "$ref": "#/$defs/token"
+            },
+            "alias": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        },
+        "deploy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "user",
+            "address",
+            "checkout"
+          ],
+          "properties": {
+            "user": {
+              "$ref": "#/$defs/token"
+            },
+            "address": {
+              "$ref": "#/$defs/address"
+            },
+            "checkout": {
+              "type": "string",
+              "pattern": "^/[^\\t\\n\\r]*$"
+            }
+          }
+        },
+        "otti": {
+          "if": {
+            "required": [
+              "inventory"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/otti_inventory"
+          },
+          "else": {
+            "$ref": "#/$defs/otti_agent"
+          }
+        },
+        "monitoring": {
+          "$ref": "#/$defs/monitoring"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "deploy"
+            ]
+          },
+          "then": {
+            "required": [
+              "alias"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ssh"
+            ],
+            "properties": {
+              "ssh": {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "const": "lan"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "lan"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ssh"
+            ],
+            "properties": {
+              "ssh": {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "const": "mesh"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "mesh"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ssh"
+            ],
+            "properties": {
+              "ssh": {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "const": "public"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "public"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "deploy"
+            ],
+            "properties": {
+              "deploy": {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "const": "lan"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "lan"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "deploy"
+            ],
+            "properties": {
+              "deploy": {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "const": "mesh"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "mesh"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "deploy"
+            ],
+            "properties": {
+              "deploy": {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "const": "public"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "public"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "otti"
+            ],
+            "properties": {
+              "otti": {
+                "required": [
+                  "inventory"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "device"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "otti"
+            ],
+            "properties": {
+              "otti": {
+                "not": {
+                  "required": [
+                    "inventory"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "machine",
+                  "vm"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "collector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "docker",
+            "vmware_fusion"
+          ]
+        },
+        "vmrun_path": {
+          "$ref": "#/$defs/nonempty"
+        }
+      },
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "const": "vmware_fusion"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "vmrun_path"
+        ]
+      },
+      "else": {
+        "properties": {
+          "vmrun_path": false
+        }
+      }
+    },
+    "native_service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "metadata"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "labels": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^io\\.otti\\.",
+            "not": {
+              "pattern": "^io\\.otti\\.route\\."
+            }
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "designation",
+            "access_scope"
+          ],
+          "properties": {
+            "designation": {
+              "$ref": "#/$defs/token"
+            },
+            "access_scope": {
+              "enum": [
+                "private",
+                "public"
+              ]
+            },
+            "lan_url": {
+              "$ref": "#/$defs/token"
+            },
+            "mesh_url": {
+              "$ref": "#/$defs/token"
+            }
+          }
+        },
+        "route": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "lan_endpoint": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "mesh_endpoint": {
+          "$ref": "#/$defs/endpoint"
+        }
+      }
+    },
+    "otti_agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "grafana": {
+          "$ref": "#/$defs/token"
+        },
+        "designation": {
+          "$ref": "#/$defs/token"
+        },
+        "access_scope": {
+          "enum": [
+            "private",
+            "public"
+          ]
+        },
+        "server": {
+          "enum": [
+            "lan",
+            "mesh"
+          ]
+        },
+        "collectors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collector"
+          }
+        },
+        "native_services": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/native_service"
+          }
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metadata",
+        "transport"
+      ],
+      "properties": {
+        "metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "designation",
+            "access_scope"
+          ],
+          "properties": {
+            "designation": {
+              "$ref": "#/$defs/token"
+            },
+            "access_scope": {
+              "enum": [
+                "private",
+                "public"
+              ]
+            }
+          }
+        },
+        "ttl_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "transport": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "adb",
+                "ssh"
+              ]
+            },
+            "target": {
+              "$ref": "#/$defs/token"
+            }
+          }
+        }
+      }
+    },
+    "otti_inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inventory"
+      ],
+      "properties": {
+        "inventory": {
+          "$ref": "#/$defs/inventory"
+        }
+      }
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme"
+      ],
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9+.-]*$"
+        },
+        "port": {
+          "$ref": "#/$defs/port"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/\\S*$"
+        }
+      }
+    },
+    "monitoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "alloy": {
+          "enum": [
+            "docker",
+            "native"
+          ]
+        },
+        "node_exporter_job_host": {
+          "$ref": "#/$defs/token"
+        }
+      }
+    }
+  }
+}

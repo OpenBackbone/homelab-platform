@@ -1,0 +1,14 @@
+# Synthetic example instance for another Otti homelab. See config.example/README.md.
+format: 1
+zone: example.com
+networks:
+  lan: 192.0.2.0/24
+  mesh: 198.51.100.0/24
+forge:
+  git_base: ssh://git@git.example.com:222/
+  registry: registry.example.test/lab
+owner: owner
+roles:
+  otti_server: control-01
+  ingress_edge: edge-01
+  ingress_routing: control-01

@@ -1,0 +1,15 @@
+[Unit]
+Description=Grafana Alloy (native journal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=alloy
+Group=alloy
+SupplementaryGroups=systemd-journal
+ExecStart=/usr/local/bin/alloy run --server.http.listen-addr=127.0.0.1:12345 --storage.path=/var/lib/alloy --stability.level=experimental --disable-reporting /etc/alloy/config.alloy
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

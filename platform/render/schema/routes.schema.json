@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "routes",
+    "session_cookie",
+    "traefik_label"
+  ],
+  "properties": {
+    "format": {
+      "type": "integer",
+      "const": 1
+    },
+    "portal": {
+      "type": "boolean"
+    },
+    "metrics": {
+      "type": "boolean"
+    },
+    "session_cookie": {
+      "$ref": "#/$defs/cookie_name"
+    },
+    "traefik_label": {
+      "$ref": "#/$defs/label_key"
+    },
+    "wildcard_cert": {
+      "type": "boolean"
+    },
+    "reserved_hostnames": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/label"
+      }
+    },
+    "oidc_clients": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/oidc_client"
+      }
+    },
+    "protected_routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/protected_route"
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/route"
+      }
+    }
+  },
+  "$defs": {
+    "token": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "nonempty": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "service": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "cookie_name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "label_key": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "label": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^/\\S*$"
+    },
+    "bypass_path": {
+      "type": "string",
+      "pattern": "^(?!/(?:$|\\*$))/[^\\s?#*]*\\*?$"
+    },
+    "oidc_client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "secret_hash",
+        "route",
+        "redirect_path",
+        "require_pkce"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/service"
+        },
+        "name": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "secret_hash": {
+          "$ref": "#/$defs/token"
+        },
+        "route": {
+          "$ref": "#/$defs/service"
+        },
+        "redirect_path": {
+          "$ref": "#/$defs/path"
+        },
+        "require_pkce": {
+          "type": "boolean"
+        }
+      }
+    },
+    "protected_route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route"
+      ],
+      "properties": {
+        "route": {
+          "$ref": "#/$defs/service"
+        },
+        "hostname": {
+          "$ref": "#/$defs/label"
+        },
+        "via": {
+          "enum": [
+            "traefik",
+            "direct",
+            "traefik_management"
+          ]
+        },
+        "access": {
+          "enum": [
+            "browser-mfa",
+            "native"
+          ]
+        },
+        "allow_mfa_bypass": {
+          "type": "boolean"
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "host",
+            "port"
+          ],
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/token"
+            },
+            "port": {
+              "$ref": "#/$defs/port"
+            }
+          }
+        }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hostname",
+        "access",
+        "via"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/service"
+        },
+        "compose": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "project",
+            "service",
+            "port"
+          ],
+          "properties": {
+            "project": {
+              "$ref": "#/$defs/service"
+            },
+            "service": {
+              "$ref": "#/$defs/token"
+            },
+            "port": {
+              "$ref": "#/$defs/port"
+            }
+          }
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "host",
+            "port"
+          ],
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/token"
+            },
+            "port": {
+              "$ref": "#/$defs/port"
+            },
+            "scheme": {
+              "enum": [
+                "http",
+                "https"
+              ]
+            },
+            "path": {
+              "$ref": "#/$defs/path"
+            }
+          }
+        },
+        "hostname": {
+          "$ref": "#/$defs/token"
+        },
+        "access": {
+          "enum": [
+            "browser-mfa",
+            "native"
+          ]
+        },
+        "native_reason": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "mfa_bypass_paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bypass_path"
+          }
+        },
+        "via": {
+          "enum": [
+            "traefik",
+            "direct",
+            "traefik_management"
+          ]
+        },
+        "probe_path": {
+          "$ref": "#/$defs/path"
+        },
+        "probe_service": {
+          "$ref": "#/$defs/service"
+        },
+        "probe_module": {
+          "enum": [
+            "http_2xx",
+            "http_mfa",
+            "http_auth",
+            "http_grafana_login"
+          ]
+        },
+        "label": {
+          "$ref": "#/$defs/service"
+        },
+        "note": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "workload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "project",
+            "service"
+          ],
+          "properties": {
+            "project": {
+              "$ref": "#/$defs/service"
+            },
+            "service": {
+              "$ref": "#/$defs/token"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "compose"
+              ],
+              "properties": {
+                "name": false,
+                "target": false,
+                "via": {
+                  "const": "traefik"
+                }
+              }
+            },
+            {
+              "required": [
+                "name",
+                "target"
+              ],
+              "properties": {
+                "compose": false,
+                "via": {
+                  "enum": [
+                    "traefik",
+                    "direct"
+                  ]
+                }
+              }
+            },
+            {
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "compose": false,
+                "target": false,
+                "via": {
+                  "const": "traefik_management"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": [
+              "access"
+            ],
+            "properties": {
+              "access": {
+                "const": "native"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "native_reason"
+            ]
+          },
+          "else": {
+            "properties": {
+              "native_reason": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "mfa_bypass_paths"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access": {
+                "const": "browser-mfa"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

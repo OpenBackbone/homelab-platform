@@ -1,0 +1,74 @@
+// Homelab observability agent (native journal host).
+// Rendered by deploy-journal-agent.sh: __HOST__ and __LOKI__.
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  // Every SSH login is a new session-N.scope; one label value keeps the
+  // stream count bounded.
+  rule {
+    source_labels = ["unit"]
+    regex         = "session-[0-9]+\\.scope"
+    target_label  = "unit"
+    replacement   = "session.scope"
+  }
+
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+
+  // Without a service label Loki would name every journal stream `journal`.
+  // Kernel lines have no unit, so they fall back to their syslog identifier.
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "service_name"
+  }
+
+  rule {
+    source_labels = ["unit"]
+    regex         = "([^@]+?)(@.*)?\\.(service|scope|socket|timer|mount|slice)"
+    target_label  = "service_name"
+    replacement   = "$1"
+  }
+}
+
+// A first start has no position file and would otherwise replay the whole
+// journal history. Older lines are dropped; this is a one-time backfill guard.
+loki.process "recent" {
+  forward_to = [loki.write.central.receiver]
+
+  stage.drop {
+    older_than          = "24h"
+    drop_counter_reason = "backfill"
+  }
+}
+
+loki.source.journal "system" {
+  path          = "/var/log/journal"
+  labels        = { host = "__HOST__", job = "journal" }
+  relabel_rules = loki.relabel.journal.rules
+  forward_to    = [loki.process.recent.receiver]
+}
+
+loki.write "central" {
+  endpoint {
+    url = "http://__LOKI__/loki/api/v1/push"
+  }
+
+  wal {
+    enabled = true
+  }
+
+  external_labels = { cluster = "homelab" }
+}

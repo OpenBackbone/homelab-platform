@@ -1,0 +1,6 @@
+# Deployment manifest for minecraft. Host, target and checkout come from
+# config/workloads/minecraft.yaml; do not copy them here.
+compose: compose.yaml
+require:
+  paths: [/data/minecraft]
+wait: 300

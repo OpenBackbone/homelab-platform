@@ -1,0 +1,15 @@
+# otti-server configuration mounted read-only at /etc/otti/server.yaml.
+# The image runs as uid/gid 65532; Compose publishes the container port only
+# on the configured workload host's LAN and EasyTier addresses.
+format: 1
+bind_address: 0.0.0.0:8787
+state_dir: /var/lib/otti
+core:
+  heartbeat_ttl_seconds: 45
+  boot_grace_seconds: 90
+  clock_skew_seconds: 30
+  max_metadata_bytes: 8192
+  change_lease_seconds: 3600
+  max_change_lease_seconds: 86400
+  severities: {}
+max_request_body_bytes: 1048576

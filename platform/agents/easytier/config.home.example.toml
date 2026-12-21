@@ -1,0 +1,12 @@
+# Home node example. Each node needs a unique overlay address.
+hostname = "home-node"
+ipv4 = "198.51.100.1/24"
+dhcp = false
+listeners = ["tcp://0.0.0.0:11010", "udp://0.0.0.0:11010"]
+
+[[peer]]
+uri = "tcp://203.0.113.10:11010"
+
+[network_identity]
+network_name = "homelab-mesh"
+network_secret = "CHANGE_ME"

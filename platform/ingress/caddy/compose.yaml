@@ -1,0 +1,37 @@
+# Public HTTPS edge; declarations pair with Compose project and agent nodes.
+# This file declares no Otti route.
+name: caddy
+
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:latest}
+    pull_policy: never
+    container_name: caddy
+    labels:
+      io.otti.metadata.designation: ingress-edge
+      io.otti.metadata.access_scope: public
+      io.otti.depends_on.authelia.target: homelab-ingress-auth/authelia
+      io.otti.depends_on.authelia.note: forward_auth 127.0.0.1:19091
+      io.otti.depends_on.easytier.target: easytier/easytier
+      io.otti.depends_on.easytier.note: mesh upstreams
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 30s
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - /data/caddy/etc:/etc/caddy:ro
+      - /data/caddy/site:/srv:ro
+      - /data/caddy/data:/data
+      - /data/caddy/config:/config
+      - /data/caddy/logs:/var/log/caddy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,53 @@
+name: observability-agent
+
+services:
+  alloy:
+    image: grafana/alloy:v1.22.0
+    container_name: alloy
+    labels:
+      io.otti.metadata.designation: observability-agent
+      io.otti.metadata.access_scope: private
+      io.otti.depends_on.docker-health.target: docker-health
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    # cAdvisor lists containers through /sys/fs/cgroup; a private cgroup
+    # namespace hides every other container and leaves only the root cgroup.
+    cgroup: host
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy
+      - --stability.level=experimental
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    volumes:
+      - ${OBS_STATE_DIR:-/data/observability-agent}/config.alloy:/etc/alloy/config.alloy:ro
+      - ${OBS_STATE_DIR:-/data/observability-agent}:/var/lib/alloy
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # cAdvisor builds a containerd client for its Docker factory; without
+      # this socket it falls back to root-cgroup stats only.
+      - /run/containerd:/run/containerd
+      - /var/lib/docker:/var/lib/docker:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket:ro
+      - /run/systemd:/run/systemd:ro
+
+  # Docker healthcheck status for the textfile collector (cAdvisor lacks it).
+  docker-health:
+    image: docker:29.6.1-cli
+    container_name: docker-health
+    labels:
+      io.otti.metadata.designation: observability-healthcheck
+      io.otti.metadata.access_scope: private
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["/bin/sh", "/docker-health-textfile.sh", "/textfile"]
+    volumes:
+      - ./docker-health-textfile.sh:/docker-health-textfile.sh:ro
+      - ${OBS_STATE_DIR:-/data/observability-agent}/textfile:/textfile
+      - /var/run/docker.sock:/var/run/docker.sock:ro

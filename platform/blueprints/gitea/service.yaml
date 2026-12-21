@@ -1,0 +1,7 @@
+# Deployment manifest for gitea. Host, target and checkout come from
+# config/workloads/gitea.yaml; do not copy them here.
+compose: docker-compose.yml
+pull: manual
+wait: 180
+health:
+  - {url: "http://127.0.0.1:3000/api/healthz", timeout: 120}
