@@ -1,0 +1,85 @@
+# Shared definitions for alerts and dashboards. Grafana queries these instead of
+# repeating the raw expressions, so a fix here applies everywhere.
+groups:
+  - name: homelab
+    interval: 30s
+    rules:
+      # ------------------------------------------------------------ hosts
+      - record: host:cpu_used:percent
+        expr: 100 * (1 - avg by (host) (rate(node_cpu_seconds_total{job="integrations/unix", mode="idle"}[5m])))
+
+      # Linux: MemAvailable. macOS has no MemAvailable; use what Activity
+      # Monitor calls used: app memory (internal - purgeable) + wired + compressed.
+      - record: host:memory_used:percent
+        expr: >-
+          100 * (1 - node_memory_MemAvailable_bytes{job="integrations/unix"} / node_memory_MemTotal_bytes{job="integrations/unix"})
+          or
+          100 * (node_memory_internal_bytes{job="integrations/unix"} - node_memory_purgeable_bytes{job="integrations/unix"}
+          + node_memory_wired_bytes{job="integrations/unix"} + node_memory_compressed_bytes{job="integrations/unix"})
+          / node_memory_total_bytes{job="integrations/unix"}
+
+      # Real disks only. Excluded: pseudo and network filesystems, mounted disc
+      # images (cd9660/udf, always 100%), macOS SMB mounts, Xcode simulator
+      # images (always ~97%), App Translocation, and sealed macOS system volumes.
+      - record: host:filesystem_used:percent
+        expr: >-
+          max by (host, mountpoint, fstype) (100 * (1 -
+            node_filesystem_avail_bytes{job="integrations/unix", fstype!~"tmpfs|overlay|squashfs|smbfs|nullfs|autofs|devfs|nfs.*|cifs|fuse.*|cd9660|udf",
+              mountpoint!~"/Library/Developer/CoreSimulator/.*|/private/var/folders/.*|/System/Volumes/(Preboot|Update|xarts|Hardware|iSCPreboot|VM)(/.*)?|/Volumes/Recovery"}
+            / node_filesystem_size_bytes{job="integrations/unix", fstype!~"tmpfs|overlay|squashfs|smbfs|nullfs|autofs|devfs|nfs.*|cifs|fuse.*|cd9660|udf",
+              mountpoint!~"/Library/Developer/CoreSimulator/.*|/private/var/folders/.*|/System/Volumes/(Preboot|Update|xarts|Hardware|iSCPreboot|VM)(/.*)?|/Volumes/Recovery"}))
+
+      - record: host:last_seen:timestamp
+        expr: max by (host) (timestamp(up{job="integrations/unix"}))
+
+      # A host that stops sending drops out of `up` entirely, so `up == 0`
+      # never fires. Compare against every host seen in the last 7 days; a
+      # retired host therefore alerts for up to a week. A dead agent sends no
+      # staleness markers, so require a sample within 2m instead of relying on
+      # the default 5m lookback.
+      - record: host:missing
+        expr: >-
+          group by (host) (last_over_time(up{job="integrations/unix"}[7d]))
+          unless group by (host) (last_over_time(up{job="integrations/unix"}[2m]))
+
+      # ------------------------------------------------------- containers
+      # "Expected" means seen for at least ~10 minutes in the last 6 hours, so
+      # one-off `docker run --rm` containers do not count. A stopped container
+      # stays missing for up to 6 hours, then is forgotten.
+      - record: container:expected
+        expr: >-
+          group by (host, name) (count_over_time(container_last_seen{job="integrations/cadvisor", name!=""}[6h]) > 20)
+
+      # A stopped container's series lingers for the 5m lookback with its last
+      # sample frozen, so "running" means a sample from the last 90 seconds.
+      - record: container:running
+        expr: >-
+          group by (host, name) (timestamp(container_last_seen{job="integrations/cadvisor", name!=""}) > time() - 90)
+
+      - record: container:missing
+        expr: >-
+          container:expected
+          unless on (host, name) container:running
+          unless on (host) host:missing
+
+      # From the docker-health sidecar (agent/docker-health-textfile.sh). The
+      # textfile collector keeps serving the last file if the sidecar stops, so
+      # only trust a host whose file was refreshed in the last 3 minutes.
+      - record: container:unhealthy
+        expr: >-
+          group by (host, name) (homelab_container_health_status{status="unhealthy"})
+          and on (host) (time() - homelab_container_health_last_run_timestamp_seconds < 180)
+
+      # ------------------------------------------------------ VMware VMs
+      # From platform/agents/observability-agent/macos-vmrun-textfile.sh. Only
+      # running VMs are listed, so a stopped one is "seen in the last 7 days, not
+      # listed now". Requires a fresh successful vmrun run, so a dead VM host
+      # agent does not make every VM look stopped (host:missing covers that).
+      - record: vm:running
+        expr: group by (host, vm, bundle) (last_over_time(homelab_vmware_vm_running[2m]))
+
+      - record: vm:missing
+        expr: >-
+          group by (host, vm, bundle) (last_over_time(homelab_vmware_vm_running[7d]))
+          unless on (host, vm) vm:running
+          and on (host) (max by (host) (last_over_time(homelab_vmware_vmrun_success[2m])) == 1)

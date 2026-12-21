@@ -1,0 +1,64 @@
+# Browser MFA portal; declarations pair with Compose project and agent nodes.
+# No Otti route is declared.
+name: homelab-ingress-auth
+services:
+  authelia:
+    image: authelia/authelia:4.39.28
+    labels:
+      io.otti.metadata.designation: ingress-auth
+      io.otti.metadata.access_scope: public
+      io.otti.depends_on.redis.target: redis
+      io.otti.depends_on.redis.note: session redis
+    user: "65532:65532"
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:19091:9091"
+    environment:
+      AUTHELIA_SESSION_SECRET_FILE: /config/session-secret
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /config/storage-key
+      AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE: /config/oidc-hmac-secret
+    volumes:
+      - /data/homelab-ingress/authelia/configuration.yml:/config/configuration.yml:ro
+      - /data/homelab-ingress/authelia:/config/state
+      - /data/homelab-ingress/authelia/session-secret:/config/session-secret:ro
+      - /data/homelab-ingress/authelia/storage-key:/config/storage-key:ro
+      - /data/homelab-ingress/authelia/oidc-hmac-secret:/config/oidc-hmac-secret:ro
+      - /data/homelab-ingress/authelia/oidc-jwk.pem:/config/oidc-jwk.pem:ro
+      - /data/homelab-ingress/authelia/users.yml:/config/users.yml:ro
+      - type: bind
+        source: /data/homelab-ingress/authelia-redis/socket
+        target: /run/redis
+        read_only: true
+        bind:
+          create_host_path: false
+    security_opt: [no-new-privileges:true]
+  redis:
+    image: redis:8.8.4-trixie@sha256:6e61ab45b3e867bacbef2fdd969ec74f4e0f8aaca8cc946cb8ac0c494035e7e7
+    labels:
+      io.otti.metadata.designation: ingress-auth-store
+      io.otti.metadata.access_scope: private
+    user: "65532:65532"
+    restart: unless-stopped
+    network_mode: none
+    command: [redis-server, /usr/local/etc/redis/redis.conf]
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - type: bind
+        source: /data/homelab-ingress/authelia-redis/data
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/homelab-ingress/authelia-redis/socket
+        target: /run/redis
+        bind:
+          create_host_path: false
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli -s /run/redis/session.sock ping | grep -qx PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 6

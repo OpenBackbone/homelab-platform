@@ -1,0 +1,61 @@
+name: gitea
+
+networks:
+    gitea:
+        external: false
+
+services:
+    server:
+        image: docker.gitea.com/gitea:latest
+        container_name: gitea
+        labels:
+            io.otti.metadata.designation: infra
+            io.otti.metadata.access_scope: public
+            io.otti.metadata.container_name: gitea
+            io.otti.metadata.probe: gitea
+            io.otti.metadata.lan_url: http://${HOST_LAN_IP:?}:3000/
+        environment:
+            - USER_UID=1000
+            - USER_GID=1000
+            # Keep a personal instance private once it is reachable publicly.
+            - GITEA__service__DISABLE_REGISTRATION=true
+            - GITEA__service__REQUIRE_SIGNIN_VIEW=true
+            # Caddy -> Traefik -> Gitea; trust both proxy hops for client IPs.
+            - GITEA__security__REVERSE_PROXY_TRUSTED_PROXIES=${INGRESS_EDGE_IP:?}/32,172.16.0.0/12
+            - GITEA__security__REVERSE_PROXY_LIMIT=2
+            # Published host port for the LAN/EasyTier SSH endpoint.
+            - GITEA__server__SSH_PORT=222
+            # Canonical public URL; browser sessions are HTTPS-only.
+            - GITEA__server__ROOT_URL=${GITEA_ROOT_URL:?}
+            - GITEA__server__DOMAIN=${GITEA_DOMAIN:?}
+            - GITEA__session__COOKIE_SECURE=true
+            - GITEA__security__TWO_FACTOR_AUTH=enforced
+            # Authelia OIDC login; password + Gitea 2FA remains the fallback.
+            - GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION=false
+            - GITEA__oauth2_client__ACCOUNT_LINKING=login
+            - GITEA__oauth2_client__USERNAME=preferred_username
+            - GITEA__oauth2_client__UPDATE_AVATAR=true
+            - GITEA__oauth2_client__OPENID_CONNECT_SCOPES=email profile groups
+            # Retire Gitea's legacy OpenID 2.0 login and signup.
+            - GITEA__openid__ENABLE_OPENID_SIGNIN=false
+            - GITEA__openid__ENABLE_OPENID_SIGNUP=false
+            # Allow authenticated users to create a repo by pushing to a new URL.
+            - GITEA__repository__ENABLE_PUSH_CREATE_USER=true
+            # Allow authenticated users to create repositories in organizations by pushing.
+            - GITEA__repository__ENABLE_PUSH_CREATE_ORG=true
+            - GITEA__repository__DEFAULT_PUSH_CREATE_PRIVATE=true
+        restart: always
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+        networks:
+            - gitea
+        volumes:
+            - /data/gitea:/data
+            - /etc/timezone:/etc/timezone:ro
+            - /etc/localtime:/etc/localtime:ro
+        ports:
+            - "3000:3000"
+            - "222:22"

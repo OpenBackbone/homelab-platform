@@ -1,0 +1,27 @@
+name: gpu-exporter
+
+# Exposes nvidia-smi metrics on loopback for the local Alloy agent
+# (platform/agents/observability-agent/hosts/gpu.alloy). No data directory is needed.
+services:
+  nvidia-gpu-exporter:
+    image: utkuozdemir/nvidia_gpu_exporter:1.19.0
+    container_name: nvidia-gpu-exporter
+    labels:
+      io.otti.metadata.designation: observability-gpu-exporter
+      io.otti.metadata.access_scope: private
+    restart: unless-stopped
+    command: ["--web.listen-address=:9835"]
+    ports:
+      - "127.0.0.1:9835:9835"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

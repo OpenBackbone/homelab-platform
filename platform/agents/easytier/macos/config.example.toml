@@ -1,0 +1,20 @@
+# Native macOS node. Keep the real secret outside Git (root-owned, mode 0600).
+hostname = "mac"
+instance_name = "homelab"
+ipv4 = "198.51.100.5/24"
+dhcp = false
+listeners = []
+
+[[peer]]
+uri = "tcp://203.0.113.10:11010"
+
+[network_identity]
+network_name = "homelab-mesh"
+network_secret = "CHANGE_ME"
+
+[flags]
+private_mode = true
+disable_upnp = true
+disable_p2p = true
+disable_udp_hole_punching = true
+disable_tcp_hole_punching = true

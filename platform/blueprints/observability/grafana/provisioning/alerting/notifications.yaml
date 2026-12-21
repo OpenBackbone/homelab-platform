@@ -1,0 +1,95 @@
+apiVersion: 1
+
+# Alert delivery to a Feishu/Lark group custom bot (or compatible webhook).
+# The webhook URL is a secret: ALERT_WEBHOOK_URL in the ignored .env, passed to
+# Grafana by compose.yaml. The example card title starts with "[homelab]".
+#
+# Avoid "$" in the templates below: provisioning files expand environment
+# variables.
+
+contactPoints:
+  - orgId: 1
+    name: alert-webhook
+    receivers:
+      - uid: alert-webhook
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: ${ALERT_WEBHOOK_URL}
+          httpMethod: POST
+          maxAlerts: 20
+          payload:
+            template: '{{ template "lark.payload" . }}'
+
+templates:
+  - orgId: 1
+    name: lark
+    template: |
+      {{ define "lark.payload" -}}
+      {{ coll.Dict
+        "msg_type" "interactive"
+        "card" (coll.Dict
+          "config" (coll.Dict "wide_screen_mode" true)
+          "header" (coll.Dict
+            "template" (tmpl.Exec "lark.color" .)
+            "title" (coll.Dict "tag" "plain_text" "content" (tmpl.Exec "lark.title" .)))
+          "elements" (coll.Slice
+            (coll.Dict "tag" "markdown" "content" (tmpl.Exec "lark.body" .))
+            (coll.Dict "tag" "action" "actions" (coll.Slice
+              (coll.Dict "tag" "button" "type" "primary"
+                "url" "${GF_SERVER_ROOT_URL}/d/homelab-home/homelab"
+                "text" (coll.Dict "tag" "plain_text" "content" "Open Homelab dashboard"))
+              (coll.Dict "tag" "button" "type" "default"
+                "url" "${GF_SERVER_ROOT_URL}/alerting/list"
+                "text" (coll.Dict "tag" "plain_text" "content" "All alerts"))))))
+        | data.ToJSON }}
+      {{- end }}
+
+      {{ define "lark.color" -}}
+      {{ if eq .Status "resolved" }}green{{ else if eq .CommonLabels.severity "critical" }}red{{ else }}orange{{ end }}
+      {{- end }}
+
+      {{ define "lark.title" -}}
+      [homelab] {{ if eq .Status "resolved" }}Resolved{{ else }}{{ if eq .CommonLabels.severity "critical" }}CRITICAL{{ else }}Warning{{ end }}{{ end }}: {{ .GroupLabels.alertname }}{{ with .GroupLabels.host }} on {{ . }}{{ end }}
+      {{- end }}
+
+      {{ define "lark.item" -}}
+      **{{ or .Labels.host .Labels.vm "homelab" }}{{ with .Labels.mountpoint }} {{ . }}{{ end }}{{ with .Labels.name }} / {{ . }}{{ end }}{{ with .Labels.vm }} / VM {{ . }}{{ end }}**: {{ .Annotations.summary }}
+      {{- end }}
+
+      {{ define "lark.body" -}}
+      {{ range .Alerts.Firing }}🔴 {{ template "lark.item" . }}
+      <font color='grey'>since {{ .StartsAt.Local.Format "Jan 2 15:04 MST" }}</font>
+      {{ end }}{{ range .Alerts.Resolved }}✅ {{ template "lark.item" . }}
+      <font color='grey'>resolved {{ .EndsAt.Local.Format "Jan 2 15:04 MST" }}</font>
+      {{ end }}{{ with .TruncatedAlerts }}…and {{ . }} more
+      {{ end }}
+      {{- end }}
+
+policies:
+  - orgId: 1
+    receiver: alert-webhook
+    group_by: [grafana_folder, alertname, host]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+    routes:
+      # Warnings wait for the morning; critical alerts (host down, VM stopped)
+      # always go through. A mute interval suppresses, it does not queue: a
+      # warning still firing at 08:00 is sent then, one that cleared overnight
+      # is never sent.
+      - receiver: alert-webhook
+        object_matchers:
+          - [severity, "=", warning]
+        mute_time_intervals: [quiet-hours]
+
+muteTimes:
+  - orgId: 1
+    name: quiet-hours
+    time_intervals:
+      - times:
+          - start_time: "23:00"
+            end_time: "24:00"
+          - start_time: "00:00"
+            end_time: "08:00"
+        location: UTC

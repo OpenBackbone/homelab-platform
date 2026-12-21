@@ -1,0 +1,46 @@
+name: minecraft
+
+services:
+  mc:
+    image: itzg/minecraft-server:latest
+    labels:
+      io.otti.metadata.designation: app
+      io.otti.metadata.access_scope: private
+      io.otti.metadata.probe: minecraft
+      io.otti.metadata.lan_url: "${HOST_LAN_IP:?}:25565"
+    pull_policy: always
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+    ports:
+      - "25565:25565"
+    environment:
+      EULA: "TRUE"
+      TYPE: "FABRIC"
+      VERSION: "1.21.11"
+      MODRINTH_ALLOWED_VERSION_TYPE: "beta"
+      MODRINTH_DEFAULT_VERSION_TYPE: "beta"
+      MODRINTH_LOADER: "fabric"
+      MODRINTH_PROJECTS: |-
+        jei
+        fabric-api
+      MODRINTH_DOWNLOAD_DEPENDENCIES: "required"
+      # Keep the heap below host RAM so the JVM does not swap and crash.
+      MEMORY: "2048M"
+      MAX_PLAYERS: "8"
+      MOTD: "Example Server"
+      ONLINE_MODE: "false"
+      DIFFICULTY: "2"
+      OPS: |-
+        admin
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    volumes:
+      - type: bind
+        source: /data/minecraft
+        target: /data
+        bind:
+          create_host_path: false

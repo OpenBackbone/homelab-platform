@@ -1,0 +1,16 @@
+[Unit]
+Description=Otti agent
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/otti-agent --config /etc/otti/agent.yaml
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

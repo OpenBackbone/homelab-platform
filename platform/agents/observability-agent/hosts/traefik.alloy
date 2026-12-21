@@ -1,0 +1,7 @@
+// Routing host only: Traefik metrics from its loopback endpoint.
+prometheus.scrape "traefik" {
+  targets         = [{ "__address__" = "127.0.0.1:18084" }]
+  job_name        = "integrations/traefik"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}

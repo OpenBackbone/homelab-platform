@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "probes"],
+  "properties": {
+    "format": {"type": "integer", "const": 1},
+    "probes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/probe"}
+    }
+  },
+  "$defs": {
+    "token": {"type": "string", "pattern": "^\\S+$"},
+    "service": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "path": {"type": "string", "pattern": "^/\\S*$"},
+    "module": {
+      "enum": [
+        "http_2xx",
+        "http_mfa",
+        "http_auth",
+        "http_grafana_login",
+        "tcp_connect"
+      ]
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service"],
+      "properties": {
+        "service": {"$ref": "#/$defs/service"},
+        "host": {"$ref": "#/$defs/token"},
+        "route": {"$ref": "#/$defs/service"},
+        "internal_target": {
+          "type": "string",
+          "pattern": "^https?://\\S+$"
+        },
+        "port": {"$ref": "#/$defs/port"},
+        "scheme": {"enum": ["http", "https"]},
+        "path": {"$ref": "#/$defs/path"},
+        "module": {"$ref": "#/$defs/module"},
+        "address": {"enum": ["lan", "mesh"]}
+      },
+      "oneOf": [
+        {
+          "required": ["internal_target"],
+          "properties": {
+            "host": false,
+            "route": false,
+            "port": false,
+            "scheme": false,
+            "path": false,
+            "address": false
+          }
+        },
+        {
+          "required": ["route"],
+          "properties": {
+            "host": false,
+            "internal_target": false,
+            "port": false
+          }
+        },
+        {
+          "required": ["host", "module"],
+          "properties": {
+            "route": false,
+            "internal_target": false
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": ["module"],
+            "properties": {"module": {"const": "tcp_connect"}}
+          },
+          "then": {
+            "properties": {
+              "scheme": false,
+              "path": false
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "required": ["module"],
+                "properties": {"module": {"const": "tcp_connect"}}
+              },
+              {"not": {"required": ["route"]}}
+            ]
+          },
+          "then": {
+            "required": ["port"]
+          }
+        }
+      ]
+    }
+  }
+}

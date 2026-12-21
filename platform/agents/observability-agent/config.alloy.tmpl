@@ -1,0 +1,179 @@
+// Homelab observability agent (Linux).
+// Rendered by install-linux.sh: __HOST__ is the short hostname.
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+// ---------------------------------------------------------------- metrics
+
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/host/root"
+
+  enable_collectors = ["systemd", "textfile"]
+
+  systemd {
+    unit_include = ".*\\.service"
+  }
+
+  // Written by the docker-health sidecar (docker-health-textfile.sh).
+  textfile {
+    directory = "/var/lib/alloy/textfile"
+  }
+}
+
+prometheus.exporter.cadvisor "containers" {
+  docker_host                  = "unix:///var/run/docker.sock"
+  docker_only                  = true
+  store_container_labels       = false
+  allowlisted_container_labels = ["com.docker.compose.service"]
+}
+
+// ---------------------------------------------------------------- logs
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "project"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+
+  // Loki derives service_name from `service`. A generic Compose service name
+  // (gitea's `server`) says nothing in Logs Drilldown, so use the project.
+  rule {
+    source_labels = [
+      "__meta_docker_container_label_com_docker_compose_project",
+      "__meta_docker_container_label_com_docker_compose_service",
+    ]
+    separator    = "/"
+    regex        = "([^/]+)/(server|app|web|api|worker|main)"
+    target_label = "service_name"
+    replacement  = "$1"
+  }
+}
+
+// A first start has no position file and would otherwise replay every
+// container's whole history. Older lines are dropped; this is a one-time
+// backfill guard, not a noise filter.
+loki.process "recent" {
+  forward_to = [loki.write.central.receiver]
+
+  stage.drop {
+    older_than          = "24h"
+    drop_counter_reason = "backfill"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  labels        = { host = "__HOST__", job = "docker" }
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.recent.receiver]
+}
+
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  // Every SSH login is a new session-N.scope; one label value keeps the
+  // stream count bounded.
+  rule {
+    source_labels = ["unit"]
+    regex         = "session-[0-9]+\\.scope"
+    target_label  = "unit"
+    replacement   = "session.scope"
+  }
+
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+
+  // Without a service label Loki would name every journal stream `journal`,
+  // so Logs Drilldown showed one tile for all units on all hosts. Name each
+  // stream after its unit (docker.service -> docker, getty@tty1 -> getty),
+  // falling back to the syslog identifier for lines without a unit (kernel).
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "service_name"
+  }
+
+  rule {
+    source_labels = ["unit"]
+    regex         = "([^@]+?)(@.*)?\\.(service|scope|socket|timer|mount|slice)"
+    target_label  = "service_name"
+    replacement   = "$1"
+  }
+}
+
+loki.source.journal "system" {
+  path          = "/var/log/journal"
+  labels        = { host = "__HOST__", job = "journal" }
+  relabel_rules = loki.relabel.journal.rules
+  forward_to    = [loki.process.recent.receiver]
+}
+
+// ---------------------------------------------------------------- sinks
+
+loki.write "central" {
+  endpoint {
+    url = "http://__LOKI__/loki/api/v1/push"
+  }
+
+  wal {
+    enabled = true
+  }
+
+  external_labels = { cluster = "homelab" }
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  job_name        = "integrations/unix"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.scrape "containers" {
+  targets         = prometheus.exporter.cadvisor.containers.targets
+  job_name        = "integrations/cadvisor"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.remote_write "central" {
+  endpoint {
+    url = "http://__PROM__/api/v1/write"
+  }
+
+  external_labels = { host = "__HOST__" }
+}

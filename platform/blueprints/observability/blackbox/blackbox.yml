@@ -1,0 +1,48 @@
+# Blackbox probes run from the observability host, not from the dashboard.
+# Prometheus reads the target list from prometheus/targets.yml (generated from
+# the instance config).
+modules:
+  # Strict health probes: only 2xx is healthy.
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+
+  # Known auth-protected target: only the 401 challenge is expected. A 403,
+  # redirect or 404 is still a failure.
+  http_auth:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      valid_status_codes: [401]
+
+  # Grafana behind its own login (no Authelia): an anonymous request is expected
+  # to redirect to /login. No other redirect is accepted.
+  http_grafana_login:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      valid_status_codes: [302]
+      fail_if_header_not_matches:
+        - header: Location
+          regexp: ^/login$
+
+  http_mfa:
+    # An unauthenticated browser-mfa route answers with a redirect to Authelia
+    # (or 401 on the API). Those prove the edge and the auth front are up; the
+    # probe cannot see behind the login.
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      valid_status_codes: [200, 301, 302, 303, 307, 308, 401]
+  tcp_connect:
+    prober: tcp
+    timeout: 5s

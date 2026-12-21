@@ -1,0 +1,33 @@
+// Homelab observability agent (macOS).
+// Rendered by install-macos.sh: __HOST__ is the label, __PROM__ the endpoint.
+//
+// Deliberately metrics only. The macOS unified log produces tens of thousands
+// of events per minute and is not shipped.
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+prometheus.exporter.unix "host" {
+  enable_collectors = ["textfile"]
+
+  textfile {
+    directory = "__TEXTFILE_DIR__"
+  }
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  job_name        = "integrations/unix"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.remote_write "central" {
+  endpoint {
+    url = "http://__PROM__/api/v1/write"
+  }
+
+  external_labels = { host = "__HOST__" }
+}
