@@ -28,6 +28,7 @@ EXPECTED_EXAMPLE_HOST_LABELS = {
     "io.otti.depends_on.sensor.note": "tracks sensor presence",
 }
 TEST_IPV6_ADDRESS = "2001:db8::40"
+TEST_NONCANONICAL_IPV6_ADDRESS = "2001:0DB8:0000:0000:0000:0000:0000:0040"
 TEST_MAC_ADDRESS = "02:00:00:00:00:aa"
 TEST_ADB_TARGET = "mdns:test-device"
 TEST_SSH_DESTINATION = "deploy@device.example.test"

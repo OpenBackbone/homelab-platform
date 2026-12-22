@@ -12,6 +12,7 @@ import yaml
 
 from tests.common import constant as test_constants
 from tests.common.cli_helper import capture_cli_run
+from tests.common.render_helper import index_inventory_devices
 
 sys.path.insert(0, str(test_constants.RENDER_MODULE_DIRECTORY))
 
@@ -323,14 +324,13 @@ class InventoryRenderTest(unittest.TestCase):
             for host_index in (4, 5):
                 document["hosts"][host_index]["otti"]["inventory"][
                     render_constants.TRANSPORT_KEY
-                ][render_constants.ADDRESS_KEY] = test_constants.TEST_IPV6_ADDRESS
+                ][render_constants.ADDRESS_KEY] = (
+                    test_constants.TEST_NONCANONICAL_IPV6_ADDRESS
+                )
 
         config = load_example_config(hosts_updater=mutate)
         inventory = render_emitters.build_inventory_document(config)
-        devices = {
-            device[render_constants.NAME_KEY]: device
-            for device in inventory[render_constants.DEVICES_KEY]
-        }
+        devices = index_inventory_devices(inventory)
         for device_id in (
             test_constants.EXPECTED_EXAMPLE_PING_DEVICE_ID,
             test_constants.EXPECTED_EXAMPLE_TCP_DEVICE_ID,
@@ -356,10 +356,7 @@ class InventoryRenderTest(unittest.TestCase):
 
                 config = load_example_config(hosts_updater=mutate)
                 inventory = render_emitters.build_inventory_document(config)
-                devices = {
-                    device[render_constants.NAME_KEY]: device
-                    for device in inventory[render_constants.DEVICES_KEY]
-                }
+                devices = index_inventory_devices(inventory)
                 tcp_device = devices[
                     test_constants.EXPECTED_EXAMPLE_TCP_DEVICE_ID
                 ]

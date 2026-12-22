@@ -11,6 +11,7 @@ import yaml
 
 from tests.common import constant as test_constants
 from tests.common.cli_helper import capture_cli_run
+from tests.common.render_helper import index_inventory_devices
 
 sys.path.insert(0, str(test_constants.RENDER_MODULE_DIRECTORY))
 
@@ -637,10 +638,7 @@ class ExampleRenderTest(unittest.TestCase):
                 )
             )
             self.assertEqual(inventory[render_constants.FORMAT_KEY], 1)
-            devices = {
-                device[render_constants.NAME_KEY]: device
-                for device in inventory[render_constants.DEVICES_KEY]
-            }
+            devices = index_inventory_devices(inventory)
             self.assertEqual(
                 len(devices), test_constants.EXPECTED_EXAMPLE_DEVICES
             )
