@@ -27,6 +27,11 @@ hosts:
     otti:
       grafana: control
       server: lan
+      labels:
+        io.otti.depends_on.worker.target: host:worker-01
+        io.otti.depends_on.worker.note: builds workloads on worker-01
+        io.otti.depends_on.sensor.target: host:sensor-01
+        io.otti.depends_on.sensor.note: tracks sensor presence
       collectors:
         - type: docker
 
@@ -67,3 +72,30 @@ hosts:
         transport:
           type: adb
           target: mdns:adb-example-device
+
+  - id: sensor-02
+    kind: device
+    lan: 192.0.2.31
+    otti:
+      inventory:
+        metadata:
+          designation: device
+          access_scope: private
+        ttl_seconds: 300
+        mac_address: "02:00:00:00:00:31"
+        transport:
+          type: ping
+          address: 192.0.2.31
+
+  - id: sensor-03
+    kind: device
+    lan: 192.0.2.41
+    otti:
+      inventory:
+        metadata:
+          designation: device
+          access_scope: private
+        transport:
+          type: tcp
+          address: 192.0.2.41
+          port: 8080

@@ -27,8 +27,18 @@ Paths are relative to `--out`:
 | `workloads/<project>/compose.override.yaml` | Dynamic `io.otti.route.*` and `io.otti.depends_on.alloy-*` labels |
 | `workloads/observability/prometheus/prometheus.yml` | Clean Prometheus config |
 | `agents/observability-agent/hosts/public.alloy` | Edge Alloy scrape config |
-| `otti-agent/hosts/<id>.yaml` | Otti agent host configs |
-| `otti-agent/inventory.yaml` | Otti agentless inventory |
+| `otti-agent/hosts/<id>.yaml` | Otti agent host configs, including top-level `labels` from `otti.labels` |
+| `otti-agent/inventory.yaml` | Otti agentless inventory with `ssh`/`adb`/`ping`/`tcp` transports and optional `mac_address` |
+
+## Otti outputs
+
+Agent host `otti.labels` render as top-level `labels` on
+`otti-agent/hosts/<id>.yaml` and are omitted when absent. Agentless devices
+render from `otti.inventory`: `ssh` uses `destination`, `adb` uses `target`,
+`ping` uses a literal IPv4 or IPv6 `address`, and `tcp` uses a literal
+`address` plus `port`.
+`mac_address` is passed through as an optional top-level device key, and
+`ttl_seconds` is emitted only when configured.
 
 ## Blueprint overlays
 

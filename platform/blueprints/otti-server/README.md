@@ -5,7 +5,7 @@
 > Actions workflow. Do not run `platform/apply/apply.py` or `docker compose` by
 > hand.
 
-Otti server (`ghcr.io/openbackbone/otti-server:0.2.0`) on its workload host
+Otti server (`ghcr.io/openbackbone/otti-server:0.3.0`) on its workload host
 (`root@<workload-lan-ip>`).
 It stores node reports in SQLite and serves the `/v1` graph, blast radius,
 label check and change coordination API.
@@ -15,7 +15,7 @@ label check and change coordination API.
 | LAN | <http://<workload-lan-ip>:8787> |
 | EasyTier | <http://<mesh-address>:8787> |
 | Public route | None: no Caddy/Traefik route and no Authelia entry |
-| Image | `ghcr.io/openbackbone/otti-server:0.2.0` |
+| Image | `ghcr.io/openbackbone/otti-server:0.3.0` |
 | Data | `/data/otti-server:/var/lib/otti`, owned `65532:65532`, mode `0700` |
 | Health | `GET /v1/meta` |
 

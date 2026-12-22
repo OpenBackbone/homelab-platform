@@ -30,14 +30,22 @@ instance that shows the same schema without real addresses, names or values.
   `monitoring` (`alloy`: `docker` or `native`; `node_exporter_job_host` for a
   host scraped on port 9100) drives the observability alloy dependency labels
   and Prometheus unix targets. An `otti` block configures an agent host
-  (`server` network selector, optional `grafana`, `designation`,
-  `access_scope`, `collectors` and `native_services` with optional `route`),
-  or an agentless `device` with an `inventory` block (`metadata`, optional
-  `ttl_seconds`, `transport`). Native services may set
+  (`server` network selector, optional `grafana`, `labels`, `designation`,
+  `access_scope`, `collectors` and `native_services` with optional `route`), or
+  an agentless `device` with an `inventory` block (`metadata`, optional
+  `ttl_seconds`, optional `mac_address`, and `transport`). Agent host `labels`
+  are `io.otti.*` keys excluding `io.otti.route.*` and render as top-level
+  `labels` on the agent config. Inventory `transport` is exactly one of `ssh`
+  with `destination`, `adb` with `target`, `ping` with a literal IPv4 or IPv6
+  `address`, or `tcp` with a literal IPv4 or IPv6 `address` and `port`;
+  `address` cannot be a hostname or CIDR. `mac_address` is an optional identity
+  hint passed through to Otti, and a short `ttl_seconds` lets stale ping/tcp
+  presence expire between refreshes. Native services may set
   `lan_endpoint`/`mesh_endpoint` (`scheme`, optional `port`, `path`) to derive
   `metadata.lan_url`/`mesh_url` from the host's declared `lan`/`mesh` address;
-  setting both forms is rejected. Label values containing service references
-  of the form `svc:<host>/...` must reference a declared host id.
+  setting both forms is rejected. Label values on host and native service
+  labels containing service references of the form `svc:<host>/...` must
+  reference a declared host id.
 - `routes.yaml`: top-level `portal` and `metrics` flags, `session_cookie`
   (the Authelia session cookie name), `traefik_label` (the Compose label
   Traefik discovers), optional `wildcard_cert` (default `false`),

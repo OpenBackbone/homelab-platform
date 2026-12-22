@@ -318,6 +318,171 @@ class ValidationTest(unittest.TestCase):
             "route `app.example.com`: target host `control-01` has no mesh address",
         )
 
+    def test_rejects_invalid_host_labels(self):
+        for label_key, label_value in (
+            (test_constants.TEST_INVALID_LABEL_KEY,
+             test_constants.TEST_HOST_LABEL_VALUE),
+            (test_constants.TEST_ROUTE_LABEL_KEY,
+             test_constants.TEST_HOST_LABEL_VALUE),
+            (test_constants.TEST_HOST_LABEL_KEY, ""),
+            (test_constants.TEST_HOST_LABEL_KEY, 1),
+        ):
+            with self.subTest(label_key=label_key, label_value=label_value):
+                def mutate(directory, key=label_key, value=label_value):
+                    def update(document):
+                        document["hosts"][1]["otti"]["labels"] = {
+                            key: value,
+                        }
+
+                    update_yaml_document(directory / "hosts.yaml", update)
+
+                self.assert_invalid(mutate, "$.hosts[1].otti.labels")
+
+    def test_rejects_invalid_inventory_address(self):
+        for host_index in (4, 5):
+            for value in (
+                test_constants.TEST_INVALID_HOSTNAME,
+                test_constants.TEST_INVALID_IPV4_CIDR,
+                test_constants.TEST_INVALID_IPV6_CIDR,
+                "",
+                "   ",
+            ):
+                with self.subTest(host_index=host_index, address=value):
+                    def mutate(directory, index=host_index, value=value):
+                        def update(document):
+                            document["hosts"][index]["otti"]["inventory"][
+                                render_constants.TRANSPORT_KEY
+                            ][render_constants.ADDRESS_KEY] = value
+
+                        update_yaml_document(directory / "hosts.yaml", update)
+
+                    self.assert_invalid(
+                        mutate,
+                        f"$.hosts[{host_index}].otti.inventory.transport.address",
+                    )
+
+    def test_rejects_blank_inventory_mac_address(self):
+        for value in ("", "   "):
+            with self.subTest(mac_address=value):
+                def mutate(directory, value=value):
+                    def update(document):
+                        document["hosts"][4]["otti"]["inventory"][
+                            render_constants.MAC_ADDRESS_KEY
+                        ] = value
+
+                    update_yaml_document(directory / "hosts.yaml", update)
+
+                message = self.assert_invalid(
+                    mutate,
+                    "$.hosts[4].otti.inventory.mac_address",
+                )
+                self.assertIn("does not match", message)
+
+    def test_rejects_invalid_inventory_transport_fields(self):
+        address = test_constants.EXPECTED_EXAMPLE_PING_ADDRESS
+        target = test_constants.TEST_ADB_TARGET
+        destination = test_constants.TEST_SSH_DESTINATION
+        port = test_constants.TEST_TCP_PORT_LOW
+        transport_type = render_constants.TYPE_KEY
+        target_key = render_constants.TARGET_KEY
+        destination_key = render_constants.DESTINATION_KEY
+        address_key = render_constants.ADDRESS_KEY
+        port_key = render_constants.PORT_KEY
+        cases = {
+            "ssh without destination": {
+                transport_type: render_constants.TRANSPORT_SSH,
+            },
+            "ssh with target": {
+                transport_type: render_constants.TRANSPORT_SSH,
+                target_key: target,
+            },
+            "ssh with address": {
+                transport_type: render_constants.TRANSPORT_SSH,
+                destination_key: destination, address_key: address,
+            },
+            "ssh with port": {
+                transport_type: render_constants.TRANSPORT_SSH,
+                destination_key: destination, port_key: port,
+            },
+            "adb without target": {
+                transport_type: render_constants.TRANSPORT_ADB,
+            },
+            "adb with destination": {
+                transport_type: render_constants.TRANSPORT_ADB,
+                target_key: target, destination_key: destination,
+            },
+            "adb with address": {
+                transport_type: render_constants.TRANSPORT_ADB,
+                target_key: target, address_key: address,
+            },
+            "adb with port": {
+                transport_type: render_constants.TRANSPORT_ADB,
+                target_key: target, port_key: port,
+            },
+            "ping without address": {
+                transport_type: render_constants.TRANSPORT_PING,
+            },
+            "ping with target": {
+                transport_type: render_constants.TRANSPORT_PING,
+                address_key: address, target_key: target,
+            },
+            "ping with destination": {
+                transport_type: render_constants.TRANSPORT_PING,
+                address_key: address, destination_key: destination,
+            },
+            "ping with port": {
+                transport_type: render_constants.TRANSPORT_PING,
+                address_key: address, port_key: port,
+            },
+            "tcp without address": {
+                transport_type: render_constants.TRANSPORT_TCP,
+                port_key: port,
+            },
+            "tcp without port": {
+                transport_type: render_constants.TRANSPORT_TCP,
+                address_key: address,
+            },
+            "tcp with target": {
+                transport_type: render_constants.TRANSPORT_TCP,
+                address_key: address, port_key: port, target_key: target,
+            },
+            "tcp with destination": {
+                transport_type: render_constants.TRANSPORT_TCP,
+                address_key: address, port_key: port,
+                destination_key: destination,
+            },
+        }
+        for name, transport in cases.items():
+            with self.subTest(case=name):
+                def mutate(directory, transport=transport):
+                    def update(document):
+                        document["hosts"][4]["otti"]["inventory"][
+                            render_constants.TRANSPORT_KEY
+                        ] = transport
+
+                    update_yaml_document(directory / "hosts.yaml", update)
+
+                self.assert_invalid(
+                    mutate,
+                    "$.hosts[4].otti.inventory.transport",
+                )
+
+    def test_rejects_tcp_port_out_of_range(self):
+        for port in (0, test_constants.TEST_TCP_PORT_OVER):
+            with self.subTest(port=port):
+                def mutate(directory, port=port):
+                    def update(document):
+                        document["hosts"][5]["otti"]["inventory"][
+                            render_constants.TRANSPORT_KEY
+                        ][render_constants.PORT_KEY] = port
+
+                    update_yaml_document(directory / "hosts.yaml", update)
+
+                self.assert_invalid(
+                    mutate,
+                    "$.hosts[5].otti.inventory.transport.port",
+                )
+
     def test_cli_rejects_invalid_config(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             config_directory = copy_example_config(temporary_directory)
@@ -472,12 +637,104 @@ class ExampleRenderTest(unittest.TestCase):
                 )
             )
             self.assertEqual(inventory[render_constants.FORMAT_KEY], 1)
-            devices = inventory[render_constants.DEVICES_KEY]
-            self.assertEqual(len(devices), test_constants.EXPECTED_EXAMPLE_DEVICES)
-            self.assertEqual(devices[0][render_constants.NAME_KEY], "sensor-01")
+            devices = {
+                device[render_constants.NAME_KEY]: device
+                for device in inventory[render_constants.DEVICES_KEY]
+            }
             self.assertEqual(
-                devices[0][render_constants.TRANSPORT_KEY]["type"], "adb"
+                len(devices), test_constants.EXPECTED_EXAMPLE_DEVICES
             )
+            adb_device = devices[
+                test_constants.EXPECTED_EXAMPLE_ADB_DEVICE_ID
+            ]
+            self.assertEqual(
+                adb_device[render_constants.TRANSPORT_KEY],
+                {
+                    render_constants.TYPE_KEY: render_constants.TRANSPORT_ADB,
+                    render_constants.TARGET_KEY:
+                        test_constants.EXPECTED_EXAMPLE_ADB_TARGET,
+                },
+            )
+            self.assertEqual(
+                adb_device[render_constants.TTL_SECONDS_KEY],
+                test_constants.EXPECTED_EXAMPLE_ADB_TTL_SECONDS,
+            )
+            self.assertNotIn(render_constants.MAC_ADDRESS_KEY, adb_device)
+
+            ping_device = devices[
+                test_constants.EXPECTED_EXAMPLE_PING_DEVICE_ID
+            ]
+            self.assertEqual(
+                ping_device[render_constants.TRANSPORT_KEY],
+                {
+                    render_constants.TYPE_KEY: render_constants.TRANSPORT_PING,
+                    render_constants.ADDRESS_KEY:
+                        test_constants.EXPECTED_EXAMPLE_PING_ADDRESS,
+                },
+            )
+            self.assertEqual(
+                ping_device[render_constants.MAC_ADDRESS_KEY],
+                test_constants.EXPECTED_EXAMPLE_PING_MAC_ADDRESS,
+            )
+            self.assertEqual(
+                ping_device[render_constants.TTL_SECONDS_KEY],
+                test_constants.EXPECTED_EXAMPLE_PING_TTL_SECONDS,
+            )
+            self.assertEqual(
+                list(ping_device),
+                [
+                    render_constants.NAME_KEY,
+                    render_constants.KIND_KEY,
+                    render_constants.METADATA_KEY,
+                    render_constants.TTL_SECONDS_KEY,
+                    render_constants.MAC_ADDRESS_KEY,
+                    render_constants.TRANSPORT_KEY,
+                ],
+            )
+
+            tcp_device = devices[
+                test_constants.EXPECTED_EXAMPLE_TCP_DEVICE_ID
+            ]
+            self.assertEqual(
+                tcp_device[render_constants.TRANSPORT_KEY],
+                {
+                    render_constants.TYPE_KEY: render_constants.TRANSPORT_TCP,
+                    render_constants.ADDRESS_KEY:
+                        test_constants.EXPECTED_EXAMPLE_TCP_ADDRESS,
+                    render_constants.PORT_KEY:
+                        test_constants.EXPECTED_EXAMPLE_TCP_PORT,
+                },
+            )
+            self.assertNotIn(render_constants.MAC_ADDRESS_KEY, tcp_device)
+            self.assertNotIn(render_constants.TTL_SECONDS_KEY, tcp_device)
+            self.assertEqual(
+                list(tcp_device[render_constants.TRANSPORT_KEY]),
+                [
+                    render_constants.TYPE_KEY,
+                    render_constants.ADDRESS_KEY,
+                    render_constants.PORT_KEY,
+                ],
+            )
+
+            control_document = yaml.safe_load(
+                (
+                    output_directory
+                    / render_constants.OUTPUT_OTTI_HOST_DIRECTORY
+                    / "control-01.yaml"
+                ).read_text(encoding=render_constants.UTF8_ENCODING)
+            )
+            self.assertEqual(
+                control_document[render_constants.LABELS_KEY],
+                test_constants.EXPECTED_EXAMPLE_HOST_LABELS,
+            )
+            worker_document = yaml.safe_load(
+                (
+                    output_directory
+                    / render_constants.OUTPUT_OTTI_HOST_DIRECTORY
+                    / "worker-01.yaml"
+                ).read_text(encoding=render_constants.UTF8_ENCODING)
+            )
+            self.assertNotIn(render_constants.LABELS_KEY, worker_document)
 
 
 class OutputDirectoryTest(unittest.TestCase):

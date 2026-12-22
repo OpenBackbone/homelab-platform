@@ -4,7 +4,7 @@ name: otti-server
 # addresses: no public route, no Caddy/Traefik route, no Authelia.
 services:
   otti-server:
-    image: ghcr.io/openbackbone/otti-server:0.2.0
+    image: ghcr.io/openbackbone/otti-server:0.3.0
     labels:
       io.otti.metadata.designation: otti-server
       io.otti.metadata.access_scope: private
