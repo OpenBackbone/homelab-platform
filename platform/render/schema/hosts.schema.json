@@ -32,6 +32,17 @@
       "type": "string",
       "format": "ipv4"
     },
+    "ip_literal": {
+      "type": "string",
+      "anyOf": [
+        {
+          "format": "ipv4"
+        },
+        {
+          "format": "ipv6"
+        }
+      ]
+    },
     "name": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9.-]*$"
@@ -538,8 +549,11 @@
             "target": {
               "$ref": "#/$defs/token"
             },
+            "destination": {
+              "$ref": "#/$defs/token"
+            },
             "address": {
-              "$ref": "#/$defs/ipv4"
+              "$ref": "#/$defs/ip_literal"
             },
             "port": {
               "$ref": "#/$defs/port"
@@ -553,10 +567,7 @@
                 ],
                 "properties": {
                   "type": {
-                    "enum": [
-                      "adb",
-                      "ssh"
-                    ]
+                    "const": "adb"
                   }
                 }
               },
@@ -565,6 +576,29 @@
                   "target"
                 ],
                 "properties": {
+                  "destination": false,
+                  "address": false,
+                  "port": false
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "ssh"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "destination"
+                ],
+                "properties": {
+                  "target": false,
                   "address": false,
                   "port": false
                 }
@@ -587,6 +621,7 @@
                 ],
                 "properties": {
                   "target": false,
+                  "destination": false,
                   "port": false
                 }
               }
@@ -608,7 +643,8 @@
                   "port"
                 ],
                 "properties": {
-                  "target": false
+                  "target": false,
+                  "destination": false
                 }
               }
             }

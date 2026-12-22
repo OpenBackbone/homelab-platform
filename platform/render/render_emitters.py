@@ -329,7 +329,7 @@ def route_via_chain(config: render_schema.Config, route: dict) -> str:
 
 def build_agent_labels(otti: dict) -> dict:
     """Build one agent config's top-level self-node io.otti labels."""
-    raise NotImplementedError
+    return dict(otti.get(constants.LABELS_KEY, {}))
 
 
 def build_otti_agent_document(
@@ -363,10 +363,13 @@ def build_otti_agent_document(
         constants.KIND_KEY: host["kind"],
         "state_dir": constants.OTTI_STATE_DIR,
         "metadata": metadata,
-        constants.COLLECTORS_KEY: [
-            dict(collector) for collector in otti["collectors"]
-        ],
     }
+    labels = build_agent_labels(otti)
+    if labels:
+        document[constants.LABELS_KEY] = labels
+    document[constants.COLLECTORS_KEY] = [
+        dict(collector) for collector in otti["collectors"]
+    ]
     if otti["native_services"]:
         route_by_name = {
             route["name"]: route
@@ -407,30 +410,39 @@ def build_otti_agent_document(
 
 def build_inventory_transport(transport: dict) -> dict:
     """Build one inventory device transport, including ping and tcp fields."""
-    raise NotImplementedError
+    return {
+        key: transport[key]
+        for key in constants.INVENTORY_TRANSPORT_FIELD_KEYS
+        if key in transport
+    }
 
 
 def build_inventory_device(host: dict, otti: dict) -> dict:
     """Build one inventory device entry, including optional mac_address."""
-    raise NotImplementedError
+    device = {
+        constants.NAME_KEY: host["id"],
+        constants.KIND_KEY: host["kind"],
+        constants.METADATA_KEY: dict(otti[constants.METADATA_KEY]),
+    }
+    ttl_seconds = otti.get(constants.TTL_SECONDS_KEY)
+    if ttl_seconds is not None:
+        device[constants.TTL_SECONDS_KEY] = ttl_seconds
+    mac_address = otti.get(constants.MAC_ADDRESS_KEY)
+    if mac_address is not None:
+        device[constants.MAC_ADDRESS_KEY] = mac_address
+    device[constants.TRANSPORT_KEY] = build_inventory_transport(
+        otti[constants.TRANSPORT_KEY]
+    )
+    return device
 
 
 def build_inventory_document(config: render_schema.Config) -> dict:
     """Build the agentless proxy device inventory document."""
-    devices = []
-    for host in config.hosts:
-        otti = host["otti"]
-        if otti is None or otti["kind"] != "inventory":
-            continue
-        device = {
-            constants.NAME_KEY: host["id"],
-            constants.KIND_KEY: host["kind"],
-            constants.METADATA_KEY: dict(otti["metadata"]),
-        }
-        if otti["ttl_seconds"] is not None:
-            device["ttl_seconds"] = otti["ttl_seconds"]
-        device["transport"] = dict(otti["transport"])
-        devices.append(device)
+    devices = [
+        build_inventory_device(host, host["otti"])
+        for host in config.hosts
+        if host["otti"] is not None and host["otti"]["kind"] == "inventory"
+    ]
     return {
         constants.FORMAT_KEY: constants.FORMAT_VERSION,
         constants.DEVICES_KEY: devices,

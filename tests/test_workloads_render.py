@@ -12,6 +12,7 @@ import yaml
 
 from tests.common import constant as test_constants
 from tests.common.cli_helper import capture_cli_run
+from tests.common.render_helper import index_inventory_devices
 
 sys.path.insert(0, str(test_constants.RENDER_MODULE_DIRECTORY))
 
@@ -160,8 +161,8 @@ class NativeServiceLabelTest(unittest.TestCase):
     def test_accepts_declared_host(self):
         def mutate(document):
             document["hosts"][2]["otti"]["native_services"][0]["labels"] = {
-                "io.otti.depends_on.gitea.target":
-                    "svc:control-01/gitea/server",
+                test_constants.TEST_SERVICE_LABEL_KEY:
+                    test_constants.TEST_DECLARED_SERVICE_TARGET,
             }
 
         config = load_example_config(hosts_updater=mutate)
@@ -169,14 +170,14 @@ class NativeServiceLabelTest(unittest.TestCase):
             "gitea",
             config.hosts_by_id["worker-01"]["otti"][
                 render_constants.NATIVE_SERVICES_KEY
-            ][0]["labels"]["io.otti.depends_on.gitea.target"],
+            ][0]["labels"][test_constants.TEST_SERVICE_LABEL_KEY],
         )
 
     def test_rejects_unknown_host(self):
         def mutate(document):
             document["hosts"][2]["otti"]["native_services"][0]["labels"] = {
-                "io.otti.depends_on.gitea.target":
-                    "svc:missing-host/gitea/server",
+                test_constants.TEST_SERVICE_LABEL_KEY:
+                    test_constants.TEST_UNKNOWN_SERVICE_TARGET,
             }
 
         with self.assertRaises(render_schema.ConfigError) as context:
@@ -187,13 +188,184 @@ class NativeServiceLabelTest(unittest.TestCase):
     def test_rejects_malformed_service_target(self):
         def mutate(document):
             document["hosts"][2]["otti"]["native_services"][0]["labels"] = {
-                "io.otti.depends_on.gitea.target": "svc:control-01",
+                test_constants.TEST_SERVICE_LABEL_KEY:
+                    test_constants.TEST_MALFORMED_SERVICE_TARGET,
             }
 
         with self.assertRaises(render_schema.ConfigError) as context:
             load_example_config(hosts_updater=mutate)
-        self.assertIn("malformed service target `svc:control-01`",
-                      str(context.exception))
+        self.assertIn(
+            "malformed service target "
+            f"`{test_constants.TEST_MALFORMED_SERVICE_TARGET}`",
+            str(context.exception),
+        )
+
+
+class HostLabelTest(unittest.TestCase):
+    """Host otti.labels render as top-level agent config labels."""
+
+    def test_renders_configured_labels(self):
+        expected_labels = {
+            test_constants.TEST_HOST_LABEL_KEY:
+                test_constants.TEST_HOST_LABEL_VALUE,
+        }
+
+        def mutate(document):
+            document["hosts"][1]["otti"][render_constants.LABELS_KEY] = (
+                expected_labels
+            )
+
+        config = load_example_config(hosts_updater=mutate)
+        host = config.hosts_by_id["control-01"]
+        self.assertEqual(
+            host["otti"][render_constants.LABELS_KEY], expected_labels
+        )
+        document = render_emitters.build_otti_agent_document(config, host)
+        self.assertEqual(
+            document[render_constants.LABELS_KEY], expected_labels
+        )
+
+    def test_omits_labels_when_empty_or_absent(self):
+        for labels in (None, {}):
+            with self.subTest(labels=labels):
+                def mutate(document, labels=labels):
+                    if labels is None:
+                        document["hosts"][1]["otti"].pop(
+                            render_constants.LABELS_KEY
+                        )
+                    else:
+                        document["hosts"][1]["otti"][
+                            render_constants.LABELS_KEY
+                        ] = labels
+
+                config = load_example_config(hosts_updater=mutate)
+                host = config.hosts_by_id["control-01"]
+                self.assertEqual(host["otti"][render_constants.LABELS_KEY], {})
+                document = render_emitters.build_otti_agent_document(
+                    config, host
+                )
+                self.assertNotIn(render_constants.LABELS_KEY, document)
+
+    def test_rejects_unknown_or_malformed_service_reference(self):
+        for value, expected_message in (
+            (
+                test_constants.TEST_UNKNOWN_SERVICE_TARGET,
+                "host `control-01` label "
+                f"`{test_constants.TEST_HOST_LABEL_KEY}` "
+                "references unknown host `missing-host`",
+            ),
+            (
+                test_constants.TEST_MALFORMED_SERVICE_TARGET,
+                "host `control-01` label "
+                f"`{test_constants.TEST_HOST_LABEL_KEY}` "
+                "has malformed service target "
+                f"`{test_constants.TEST_MALFORMED_SERVICE_TARGET}`",
+            ),
+        ):
+            with self.subTest(value=value):
+                def mutate(document, value=value):
+                    document["hosts"][1]["otti"][render_constants.LABELS_KEY] = {
+                        test_constants.TEST_HOST_LABEL_KEY: value,
+                    }
+
+                with self.assertRaises(render_schema.ConfigError) as context:
+                    load_example_config(hosts_updater=mutate)
+                self.assertIn(expected_message, str(context.exception))
+
+
+class InventoryRenderTest(unittest.TestCase):
+    """Inventory transports and optional mac hints render deterministically."""
+
+    def test_adb_and_ssh_transports_render_with_optional_mac_address(self):
+        cases = (
+            (
+                render_constants.TRANSPORT_ADB,
+                render_constants.TARGET_KEY,
+                test_constants.TEST_ADB_TARGET,
+            ),
+            (
+                render_constants.TRANSPORT_SSH,
+                render_constants.DESTINATION_KEY,
+                test_constants.TEST_SSH_DESTINATION,
+            ),
+        )
+        for transport_type, field_key, field_value in cases:
+            with self.subTest(transport_type=transport_type):
+                def mutate(
+                    document, transport_type=transport_type,
+                    field_key=field_key, field_value=field_value,
+                ):
+                    inventory = document["hosts"][3]["otti"]["inventory"]
+                    inventory[render_constants.MAC_ADDRESS_KEY] = (
+                        test_constants.TEST_MAC_ADDRESS
+                    )
+                    inventory[render_constants.TRANSPORT_KEY] = {
+                        render_constants.TYPE_KEY: transport_type,
+                        field_key: field_value,
+                    }
+
+                config = load_example_config(hosts_updater=mutate)
+                inventory = render_emitters.build_inventory_document(config)
+                device = inventory[render_constants.DEVICES_KEY][0]
+                self.assertEqual(
+                    device[render_constants.MAC_ADDRESS_KEY],
+                    test_constants.TEST_MAC_ADDRESS,
+                )
+                self.assertEqual(
+                    device[render_constants.TRANSPORT_KEY],
+                    {
+                        render_constants.TYPE_KEY: transport_type,
+                        field_key: field_value,
+                    },
+                )
+
+    def test_ipv6_inventory_addresses_are_accepted_and_normalized(self):
+        def mutate(document):
+            for host_index in (4, 5):
+                document["hosts"][host_index]["otti"]["inventory"][
+                    render_constants.TRANSPORT_KEY
+                ][render_constants.ADDRESS_KEY] = (
+                    test_constants.TEST_NONCANONICAL_IPV6_ADDRESS
+                )
+
+        config = load_example_config(hosts_updater=mutate)
+        inventory = render_emitters.build_inventory_document(config)
+        devices = index_inventory_devices(inventory)
+        for device_id in (
+            test_constants.EXPECTED_EXAMPLE_PING_DEVICE_ID,
+            test_constants.EXPECTED_EXAMPLE_TCP_DEVICE_ID,
+        ):
+            with self.subTest(device_id=device_id):
+                self.assertEqual(
+                    devices[device_id][render_constants.TRANSPORT_KEY][
+                        render_constants.ADDRESS_KEY
+                    ],
+                    test_constants.TEST_IPV6_ADDRESS,
+                )
+
+    def test_accepts_tcp_port_bounds(self):
+        for port in (
+            test_constants.TEST_TCP_PORT_LOW,
+            test_constants.TEST_TCP_PORT_HIGH,
+        ):
+            with self.subTest(port=port):
+                def mutate(document, port=port):
+                    document["hosts"][5]["otti"]["inventory"][
+                        render_constants.TRANSPORT_KEY
+                    ][render_constants.PORT_KEY] = port
+
+                config = load_example_config(hosts_updater=mutate)
+                inventory = render_emitters.build_inventory_document(config)
+                devices = index_inventory_devices(inventory)
+                tcp_device = devices[
+                    test_constants.EXPECTED_EXAMPLE_TCP_DEVICE_ID
+                ]
+                self.assertEqual(
+                    tcp_device[render_constants.TRANSPORT_KEY][
+                        render_constants.PORT_KEY
+                    ],
+                    port,
+                )
 
 
 class ProbeConfigTest(unittest.TestCase):

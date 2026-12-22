@@ -10,11 +10,16 @@ files; install them by hand with the runbook below.
 ## Declarations
 
 Compose services under `platform/blueprints/`, any overlay `blueprints/` and
-`platform/ingress/` carry Otti v0.2.0 `io.otti.*` labels using only:
+`platform/ingress/` carry Otti v0.3.0 `io.otti.*` labels using only:
 
 - `io.otti.depends_on.<alias>.target` and optional `.note`
 - `io.otti.route.<alias>.host`, `.via` and optional `.note`
 - `io.otti.metadata.<key>`
+
+Host configs may also set `otti.labels` in `config/hosts.yaml`; those
+`io.otti.*` labels (excluding `io.otti.route.*`) render as top-level `labels`
+on the host's agent config. Host dependency targets such as
+`host:<device-id>` resolve any Otti node public ID or alias.
 
 Every service declares `designation` and `access_scope` metadata. Host configs
 also carry `grafana` metadata matching the Prometheus/Alloy `host` label.
@@ -35,10 +40,20 @@ rendered config contains a `join_token`; add one on the host for first
 enrollment only.
 
 Agentless devices are declared in `config/hosts.yaml` with `kind: device` and
-an `otti.inventory` block (`metadata`, optional `ttl_seconds`, and a
-`transport` such as ADB over mDNS or a host/port). They are rendered into
-`otti-agent/inventory.yaml` (format 1). Devices without a documented or stable
-`ssh`/`adb` target are deliberately omitted.
+an `otti.inventory` block: `metadata`, optional `ttl_seconds`, optional
+`mac_address`, and a required `transport`. `transport` is exactly one of:
+
+- `ssh` with `destination` (an SSH destination argument such as `user@host`);
+- `adb` with `target` (for example ADB over mDNS);
+- `ping` with a literal IPv4 or IPv6 `address`;
+- `tcp` with a literal IPv4 or IPv6 `address` and `port`.
+
+`address` must be an IP literal, not a hostname or CIDR. `mac_address` is an
+optional identity hint passed through to Otti, which validates and normalizes
+it. Keep `ttl_seconds` short for `ping`/`tcp` devices so stale presence expires
+between refreshes. Devices are rendered into `otti-agent/inventory.yaml`
+(format 1); devices without a documented or stable `ssh` destination, `adb`
+target or literal IP address are deliberately omitted.
 
 ## Install an agent
 
@@ -131,9 +146,10 @@ Host-local configs and token files must stay off Git.
 
 ## Agentless devices
 
-Enroll an agentless device once on a host that holds the device's authorized
-ADB/SSH key and the `otti` CLI. The bootstrap admin token stays on the Otti
-server host; on the server host, issue a short-lived admin-scoped token with
+Enroll an agentless device once on a host that can reach the device, holds any
+required ADB/SSH key and has the `otti` CLI. The bootstrap admin token stays on
+the Otti server host; on the server host, issue a short-lived admin-scoped token
+with
 `POST /v1/tokens` (`{"scope":"admin","ttl_seconds":3600}`), keep its
 `summary.id` from the response, and revoke it with `DELETE /v1/tokens/{id}`
 after enrollment. Store the value in a secret manager or a host-only file

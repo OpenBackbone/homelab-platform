@@ -165,7 +165,17 @@ def parse_instance(config_directory: Path) -> dict:
 
 def parse_inventory(raw: dict) -> dict:
     """Normalize a validated host's inventory block, including mac_address and transport fields."""
-    raise NotImplementedError
+    transport = dict(raw[constants.TRANSPORT_KEY])
+    if constants.ADDRESS_KEY in transport:
+        transport[constants.ADDRESS_KEY] = str(
+            ipaddress.ip_address(transport[constants.ADDRESS_KEY])
+        )
+    return {
+        constants.METADATA_KEY: dict(raw[constants.METADATA_KEY]),
+        constants.TTL_SECONDS_KEY: raw.get(constants.TTL_SECONDS_KEY),
+        constants.MAC_ADDRESS_KEY: raw.get(constants.MAC_ADDRESS_KEY),
+        constants.TRANSPORT_KEY: transport,
+    }
 
 
 def parse_otti(raw: dict | None) -> dict | None:
@@ -173,11 +183,9 @@ def parse_otti(raw: dict | None) -> dict | None:
     if raw is None:
         return None
     if "inventory" in raw:
-        inv = raw["inventory"]
         return {
-            "kind": "inventory", constants.METADATA_KEY: dict(inv[constants.METADATA_KEY]),
-            constants.TTL_SECONDS_KEY: inv.get(constants.TTL_SECONDS_KEY),
-            constants.TRANSPORT_KEY: dict(inv[constants.TRANSPORT_KEY]),
+            "kind": "inventory",
+            **parse_inventory(raw["inventory"]),
         }
     native_services = []
     for service in raw.get(constants.NATIVE_SERVICES_KEY, []):
@@ -190,6 +198,7 @@ def parse_otti(raw: dict | None) -> dict | None:
     agent["kind"] = "agent"
     agent.setdefault(constants.DESIGNATION_KEY, constants.DEFAULT_OTTI_DESIGNATION)
     agent.setdefault(constants.ACCESS_SCOPE_KEY, constants.DEFAULT_OTTI_ACCESS_SCOPE)
+    agent[constants.LABELS_KEY] = dict(raw.get(constants.LABELS_KEY, {}))
     agent[constants.GRAFANA_KEY] = raw.get(constants.GRAFANA_KEY)
     agent[constants.COLLECTORS_KEY] = [
         dict(collector) for collector in raw.get(constants.COLLECTORS_KEY, [])]
@@ -740,6 +749,31 @@ def parse_probes(
         seen_probes.add(key)
     return probes
 
+def validate_label_service_references(
+    labels: dict, owner: str, hosts_by_id: dict[str, dict]
+) -> None:
+    """Validate svc:<host>/... references in one label mapping."""
+    for label_key, label_value in labels.items():
+        if not isinstance(label_value, str):
+            continue
+        for segment in label_value.split(","):
+            segment = segment.strip()
+            if not segment.startswith("svc:"):
+                continue
+            target = segment[len("svc:"):]
+            referenced_host = target.split("/", 1)[0]
+            if "/" not in target or not referenced_host:
+                fail(
+                    f"{owner} label `{label_key}` "
+                    f"has malformed service target `{segment}`"
+                )
+            if referenced_host not in hosts_by_id:
+                fail(
+                    f"{owner} label `{label_key}` "
+                    f"references unknown host `{referenced_host}`"
+                )
+
+
 def validate_host_references(
     instance: dict, hosts: list[dict], hosts_by_id: dict[str, dict]
 ) -> None:
@@ -769,28 +803,17 @@ def validate_host_references(
         otti = host["otti"]
         if otti is None or otti["kind"] != "agent":
             continue
+        validate_label_service_references(
+            otti[constants.LABELS_KEY],
+            f"host `{host['id']}`",
+            hosts_by_id,
+        )
         for service in otti[constants.NATIVE_SERVICES_KEY]:
-            for label_key, label_value in service[constants.LABELS_KEY].items():
-                if not isinstance(label_value, str):
-                    continue
-                for segment in label_value.split(","):
-                    segment = segment.strip()
-                    if not segment.startswith("svc:"):
-                        continue
-                    target = segment[len("svc:"):]
-                    referenced_host = target.split("/", 1)[0]
-                    if "/" not in target or not referenced_host:
-                        fail(
-                            f"host `{host['id']}` native service "
-                            f"`{service[constants.NAME_KEY]}` label `{label_key}` "
-                            f"has malformed service target `{segment}`"
-                        )
-                    if referenced_host not in hosts_by_id:
-                        fail(
-                            f"host `{host['id']}` native service "
-                            f"`{service[constants.NAME_KEY]}` label `{label_key}` "
-                            f"references unknown host `{referenced_host}`"
-                        )
+            validate_label_service_references(
+                service[constants.LABELS_KEY],
+                f"host `{host['id']}` native service `{service[constants.NAME_KEY]}`",
+                hosts_by_id,
+            )
 
 
 def validate_route_references(
