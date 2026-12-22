@@ -43,6 +43,19 @@
         "public"
       ]
     },
+    "otti_labels": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^io\\.otti\\.",
+        "not": {
+          "pattern": "^io\\.otti\\.route\\."
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "host": {
       "type": "object",
       "additionalProperties": false,
@@ -393,17 +406,7 @@
           "pattern": "^[a-z0-9][a-z0-9._-]*$"
         },
         "labels": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^io\\.otti\\.",
-            "not": {
-              "pattern": "^io\\.otti\\.route\\."
-            }
-          },
-          "additionalProperties": {
-            "type": "string",
-            "minLength": 1
-          }
+          "$ref": "#/$defs/otti_labels"
         },
         "metadata": {
           "type": "object",
@@ -450,6 +453,9 @@
       "properties": {
         "grafana": {
           "$ref": "#/$defs/token"
+        },
+        "labels": {
+          "$ref": "#/$defs/otti_labels"
         },
         "designation": {
           "$ref": "#/$defs/token"
@@ -511,24 +517,102 @@
           "type": "integer",
           "minimum": 1
         },
+        "mac_address": {
+          "$ref": "#/$defs/token"
+        },
         "transport": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "type",
-            "target"
+            "type"
           ],
           "properties": {
             "type": {
               "enum": [
                 "adb",
-                "ssh"
+                "ssh",
+                "ping",
+                "tcp"
               ]
             },
             "target": {
               "$ref": "#/$defs/token"
+            },
+            "address": {
+              "$ref": "#/$defs/ipv4"
+            },
+            "port": {
+              "$ref": "#/$defs/port"
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "adb",
+                      "ssh"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "target"
+                ],
+                "properties": {
+                  "address": false,
+                  "port": false
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "ping"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "target": false,
+                  "port": false
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "tcp"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "address",
+                  "port"
+                ],
+                "properties": {
+                  "target": false
+                }
+              }
+            }
+          ]
         }
       }
     },

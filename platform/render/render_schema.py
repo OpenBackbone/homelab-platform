@@ -163,6 +163,11 @@ def parse_instance(config_directory: Path) -> dict:
     return {**document, "networks": networks}
 
 
+def parse_inventory(raw: dict) -> dict:
+    """Normalize a validated host's inventory block, including mac_address and transport fields."""
+    raise NotImplementedError
+
+
 def parse_otti(raw: dict | None) -> dict | None:
     """Normalize a validated host's otti block."""
     if raw is None:
