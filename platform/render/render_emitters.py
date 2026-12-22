@@ -327,6 +327,11 @@ def route_via_chain(config: render_schema.Config, route: dict) -> str:
     return constants.VIA_SEPARATOR.join(nodes)
 
 
+def build_agent_labels(otti: dict) -> dict:
+    """Build one agent config's top-level self-node io.otti labels."""
+    raise NotImplementedError
+
+
 def build_otti_agent_document(
     config: render_schema.Config, host: dict
 ) -> dict:
@@ -398,6 +403,16 @@ def build_otti_agent_document(
             native_services.append(native_service)
         document[constants.NATIVE_SERVICES_KEY] = native_services
     return document
+
+
+def build_inventory_transport(transport: dict) -> dict:
+    """Build one inventory device transport, including ping and tcp fields."""
+    raise NotImplementedError
+
+
+def build_inventory_device(host: dict, otti: dict) -> dict:
+    """Build one inventory device entry, including optional mac_address."""
+    raise NotImplementedError
 
 
 def build_inventory_document(config: render_schema.Config) -> dict:

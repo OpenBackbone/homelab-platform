@@ -53,6 +53,10 @@ DESIGNATION_KEY, ACCESS_SCOPE_KEY, GRAFANA_KEY, SERVER_KEY = (
 )
 COLLECTORS_KEY, NATIVE_SERVICES_KEY = "collectors", "native_services"
 TTL_SECONDS_KEY, TRANSPORT_KEY, DEVICES_KEY = "ttl_seconds", "transport", "devices"
+MAC_ADDRESS_KEY, TYPE_KEY, ADDRESS_KEY = "mac_address", "type", "address"
+TRANSPORT_ADB, TRANSPORT_SSH, TRANSPORT_PING, TRANSPORT_TCP = (
+    "adb", "ssh", "ping", "tcp"
+)
 
 OUTPUT_SSH_CONFIG, OUTPUT_HOSTS_JSON = "ssh/config", "deploy/hosts.json"
 OUTPUT_SYNC_HOSTS_TSV, OUTPUT_ROUTES_JSON = (
