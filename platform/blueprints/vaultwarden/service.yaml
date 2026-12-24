@@ -1,7 +1,0 @@
-# Deployment manifest for vaultwarden. Host, target and checkout come from
-# config/workloads/vaultwarden.yaml; do not copy them here.
-compose: compose.yaml
-data:
-  - {path: /data/vaultwarden, mode: "0750"}
-  - {path: /data/vaultwarden/backups, mode: "0700"}
-wait: 180

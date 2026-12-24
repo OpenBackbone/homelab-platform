@@ -158,9 +158,8 @@ no alert is sent.
 
 ## Extra exporters
 
-- **GPU** — `platform/agents/gpu-exporter/` runs `nvidia_gpu_exporter` on a GPU
-  host, bound to `127.0.0.1:9835`. Start it there with `docker compose up -d` in
-  that directory.
+- **GPU** — run `nvidia_gpu_exporter` on a GPU host, bound to
+  `127.0.0.1:9835`.
 - **Traefik** (the ingress routing host) and **Caddy** (the ingress edge host)
   expose metrics on host loopback (`127.0.0.1:18084`, `127.0.0.1:2019`); see
   `platform/ingress/`. Caddy's `host` label becomes `site`, and Host headers

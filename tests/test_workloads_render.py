@@ -27,14 +27,9 @@ FORBIDDEN_INSTANCE_VALUES = re.compile(
     r"/Users/|BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|github_pat_|ghp_"
 )
 EXPECTED_BLUEPRINT_PROJECTS = (
-    "dpanel",
     "gitea",
-    "llama-cpp",
-    "minecraft",
     "observability",
     "otti-server",
-    "siyuan",
-    "vaultwarden",
 )
 
 
@@ -1067,19 +1062,6 @@ class StaticPlatformTest(unittest.TestCase):
         self.assertFalse((otti / ".gitignore").exists())
         self.assertFalse((otti / "hosts").exists())
         self.assertFalse((otti / "inventory.yaml").exists())
-        dpanel = platform_directory / "blueprints" / "dpanel"
-        sync_script = (dpanel / "sync-public.sh").read_text(
-            encoding=render_constants.UTF8_ENCODING
-        )
-        self.assertIn("DPANEL_REMOTE_NAME:-edge", sync_script)
-        unit = (dpanel / "dpanel-public-sync.service").read_text(
-            encoding=render_constants.UTF8_ENCODING
-        )
-        self.assertIn("EnvironmentFile=/data/dpanel/sync.env", unit)
-        hook = (dpanel / "hooks" / "pre-deploy.sh").read_text(
-            encoding=render_constants.UTF8_ENCODING
-        )
-        self.assertIn("install -m 600 .env /data/dpanel/sync.env", hook)
         notifications = (
             platform_directory / "blueprints" / "observability" / "grafana"
             / "provisioning" / "alerting" / "notifications.yaml"

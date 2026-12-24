@@ -1,7 +1,0 @@
-# Deployment manifest for llama-cpp. Host, target and checkout come from
-# config/workloads/llama-cpp.yaml; do not copy them here.
-compose: compose.yaml
-env_keys: [LLAMA_MODEL]
-wait: 300
-hooks:
-  pre: hooks/pre-deploy.sh
