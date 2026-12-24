@@ -1,4 +1,4 @@
-# homelab-platform
+# otti-platform
 
 Reusable infrastructure code for an [OpenBackbone/Otti](https://github.com/OpenBackbone/otti)
 homelab. It validates an instance config and renders every generated artifact:
