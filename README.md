@@ -55,7 +55,7 @@ Requirements: Python 3.9+ and either [uv](https://docs.astral.sh/uv/) or
 | --- | --- |
 | `platform/render/` | Schema validation and config rendering. |
 | `platform/apply/` | Generic SSH deploy runner, bundles, Otti client and transport. |
-| `platform/blueprints/` | Generic workload blueprints (`dpanel`, `gitea`, `llama-cpp`, `minecraft`, `observability`, `otti-server`, `siyuan`, `vaultwarden`). |
+| `platform/blueprints/` | Generic workload blueprints (`gitea`, `observability`, `otti-server`). |
 | `platform/ingress/` | Traefik routing, Caddy edge and Authelia authentication. |
 | `platform/agents/` | Host agents: EasyTier, observability Alloy and GPU exporter. |
 | `platform/otti/` | Otti agent installation and refresh helpers. |

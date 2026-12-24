@@ -1,7 +1,0 @@
-# Deployment manifest for siyuan. Host, target and checkout come from
-# config/workloads/siyuan.yaml; do not copy them here.
-compose: compose.yaml
-env_keys: [SIYUAN_ACCESS_AUTH_CODE]
-data:
-  - {path: /data/siyuan, mode: "0750", owner: "1001:1002"}
-wait: 120

@@ -1,8 +1,0 @@
-# Deployment manifest for dpanel. Host, target and checkout come from
-# config/workloads/dpanel.yaml; do not copy them here.
-compose: compose.yaml
-env:
-  DPANEL_SYNC_TARGET: "root@{role.ingress_edge.mesh}:./"
-wait: 90
-hooks:
-  pre: hooks/pre-deploy.sh

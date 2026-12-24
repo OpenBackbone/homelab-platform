@@ -87,8 +87,8 @@ Any env value may contain template references:
 | `{forge.git_base}` | `instance.yaml` `forge.git_base` |
 
 Unknown references, missing addresses or malformed braces fail with a
-`ConfigError`. `platform/blueprints/dpanel/service.yaml` uses this to provide
-`DPANEL_SYNC_TARGET`; instance-specific values live in `config/workloads/*.yaml`.
+`ConfigError`. A blueprint's `service.yaml` may use these references; instance
+values live in `config/workloads/*.yaml`.
 
 ## Prometheus scrape jobs
 
