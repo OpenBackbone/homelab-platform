@@ -39,8 +39,10 @@ Requirements: Python 3.9+ and either [uv](https://docs.astral.sh/uv/) or
    ```
 5. Diff and apply workloads or ingress over SSH:
    ```sh
-   python platform/apply/apply.py --config config --all-workloads --diff
-   python platform/apply/apply.py --config config --project demo
+   uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
+     python platform/apply/apply.py --config config --all-workloads --diff
+   uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
+     python platform/apply/apply.py --config config --project demo
    ```
    Host-only secrets stay on each host in `/data/<project>/.env` (Caddy:
    `/data/caddy/.env`, mode `0600`) and are never committed or included in a
