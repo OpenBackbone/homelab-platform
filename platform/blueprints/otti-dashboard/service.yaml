@@ -1,7 +1,6 @@
 # Deployment manifest for otti-dashboard. Host, target and image come from
 # config/workloads/otti-dashboard.yaml; do not copy them here.
 pull: missing
-ingress: true
 env_keys: [DASHBOARD_OTTI_URL, DASHBOARD_OTTI_READ_TOKEN]
 health:
   - {url: "http://${target_ip}:8099/healthz", expect: ok, timeout: 60}

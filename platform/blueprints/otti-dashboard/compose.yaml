@@ -11,7 +11,7 @@ services:
     image: ${IMAGE:?}
     labels:
       io.otti.metadata.designation: tool
-      io.otti.metadata.access_scope: public
+      io.otti.metadata.access_scope: private
       io.otti.metadata.lan_url: http://${HOST_LAN_IP:?}:8099/
       io.otti.depends_on.otti-server.target: svc:${OTTI_SERVER_HOST:?}/otti-server/otti-server
       io.otti.depends_on.otti-server.note: graph and open changes
@@ -31,9 +31,6 @@ services:
       DASHBOARD_GRAFANA_URL: "${GRAFANA_URL:?}"
       DASHBOARD_GRAFANA_DASHBOARD: "${DASHBOARD_GRAFANA_DASHBOARD:-homelab-container}"
       RUST_LOG: info
-    networks:
-      - default
-      - homelab-ingress
     healthcheck:
       # /healthz is process liveness; /readyz becomes ok after the first Otti
       # graph and changes fetch and stays failed while Otti is unavailable.
@@ -47,7 +44,3 @@ services:
       options:
         max-size: 10m
         max-file: "3"
-
-networks:
-  homelab-ingress:
-    external: true

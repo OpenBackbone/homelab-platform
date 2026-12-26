@@ -31,8 +31,17 @@ read-scoped Otti bearer token:
 DASHBOARD_OTTI_READ_TOKEN=<read-scoped-otti-token>
 ```
 
-Mint the token on the Otti server with `otti-server token create --scope read`.
+Mint a read-scoped token from `otti-server` using `POST /v1/tokens` with
+`{"scope":"read"}` and the bootstrap admin token at
+`/data/otti-server/admin.token` (see
+[`../otti-server/README.md`](../otti-server/README.md#data-and-tokens)).
 Never commit `/data/otti-dashboard/.env`.
+
+## Optional public route
+
+By default the container publishes `http://<host-lan-ip>:8099/` on the LAN with
+no ingress dependency. To expose it through Traefik and Authelia MFA, add a
+`target: {host: <workload-host>, port: 8099}` route in `config/routes.yaml`.
 
 ## Deploy
 
