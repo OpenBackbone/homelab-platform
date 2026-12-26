@@ -22,7 +22,7 @@ Paths are relative to `--out`:
 | `ingress/traefik/.env` | Traefik environment (when `routes.yaml` is present) |
 | `ingress/authelia/configuration.yml` | Authelia configuration (when `routes.yaml` is present) |
 | `ingress/compose/<project>.json` | Compose labels for ingress-managed projects (when `routes.yaml` is present) |
-| `prometheus/targets.yml` | Blackbox probe targets (when `probes.yaml`, `routes.yaml` or `observability` workload is present) |
+| `prometheus/targets.yml` | Blackbox probe targets (when `probes.yaml` defines probes, `routes.yaml` is present, or `observability` workload is present) |
 | `workloads/<project>/.env` | Sorted `KEY=VALUE` file for every pipeline workload (see below) |
 | `workloads/<project>/compose.override.yaml` | Dynamic `io.otti.route.*`, `io.otti.depends_on.alloy-*`, and optional `otti-server` mesh bindings |
 | `workloads/observability/prometheus/prometheus.yml` | Clean Prometheus config (when `observability` workload is present) |

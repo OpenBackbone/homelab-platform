@@ -159,9 +159,9 @@ def parse_instance(config_directory: Path) -> dict:
             networks[key] = ipaddress.IPv4Network(document["networks"][key], strict=True)
         except ValueError:
             fail(f"{path}: $.networks.{key}: invalid IPv4 CIDR `{document['networks'][key]}`")
-    if "zone" in document:
+    if constants.ZONE_KEY in document:
         document[constants.PUBLIC_DOMAIN_KEY] = document.get(
-            constants.PUBLIC_DOMAIN_KEY, document["zone"]
+            constants.PUBLIC_DOMAIN_KEY, document[constants.ZONE_KEY]
         )
     return {**document, "networks": networks}
 
@@ -460,7 +460,7 @@ def parse_routes(
     path = config_directory / "routes.yaml"
     if not path.is_file():
         return None
-    for required_field in ("zone", "owner"):
+    for required_field in (constants.ZONE_KEY, constants.OWNER_KEY):
         if required_field not in instance:
             fail(f"{path}: routes.yaml requires instance.yaml `{required_field}`")
     document = load_checked_document(path, "routes")

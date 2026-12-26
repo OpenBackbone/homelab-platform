@@ -68,6 +68,16 @@ def add_native_service_with_route(document: dict) -> None:
     ]
 
 
+def add_public_domain_only(document: dict) -> None:
+    """Set public_domain without zone in minimal instance.yaml."""
+    document[render_constants.PUBLIC_DOMAIN_KEY] = "example.org"
+
+
+def workload_output_path(project: str, filename: str) -> str:
+    """Build one rendered workload artifact relative path."""
+    return f"{render_constants.OUTPUT_WORKLOAD_PREFIX}{project}/{filename}"
+
+
 def pop_field(field_name: str):
     """Build a top-level YAML field remover."""
     return lambda document: document.pop(field_name, None)
@@ -88,6 +98,13 @@ class MinimalConfigRenderTest(unittest.TestCase):
         self.assertIsNone(config.routes)
         self.assertEqual(config.probes, [])
 
+        otti_env_path = workload_output_path(
+            render_constants.OTTI_SERVER_PROJECT,
+            render_constants.OUTPUT_WORKLOAD_ENV_FILENAME,
+        )
+        hello_env_path = workload_output_path(
+            "hello", render_constants.OUTPUT_WORKLOAD_ENV_FILENAME
+        )
         outputs = render_emitters.render_all(config)
         expected_core = {
             render_constants.OUTPUT_SSH_CONFIG,
@@ -95,16 +112,16 @@ class MinimalConfigRenderTest(unittest.TestCase):
             render_constants.OUTPUT_SYNC_HOSTS_TSV,
             render_constants.OUTPUT_OTTI_HOST_DIRECTORY + "/lab-01.yaml",
             render_constants.OUTPUT_OTTI_INVENTORY,
-            "workloads/hello/.env",
-            "workloads/otti-server/.env",
+            hello_env_path,
+            otti_env_path,
         }
         self.assertEqual(set(outputs), expected_core)
         self.assertEqual(
-            outputs["workloads/otti-server/.env"],
+            outputs[otti_env_path],
             "HOST_LAN_IP=192.0.2.10\n",
         )
         self.assertEqual(
-            outputs["workloads/hello/.env"],
+            outputs[hello_env_path],
             "IMAGE=ghcr.io/example/hello:1.0.0\nOTTI_URL=http://192.0.2.10:8787\n",
         )
 
@@ -122,12 +139,31 @@ class MinimalConfigRenderTest(unittest.TestCase):
                     ]
                 )
             self.assertEqual(exit_code, 0)
-            self.assertTrue(
-                (out_directory / "workloads/otti-server/.env").is_file()
+            otti_env_path = workload_output_path(
+                render_constants.OTTI_SERVER_PROJECT,
+                render_constants.OUTPUT_WORKLOAD_ENV_FILENAME,
             )
+            self.assertTrue((out_directory / otti_env_path).is_file())
             self.assertFalse((out_directory / "ingress").exists())
             self.assertFalse((out_directory / "prometheus").exists())
             self.assertFalse((out_directory / "agents").exists())
+
+    def test_public_domain_without_zone_renders_public_alloy(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            config_directory = copy_config_tree(
+                test_constants.MINIMAL_CONFIG_DIRECTORY, temporary_directory
+            )
+            update_yaml_file(
+                config_directory / "instance.yaml",
+                add_public_domain_only,
+            )
+            config = render_schema.load_config(config_directory)
+            outputs = render_emitters.render_all(config)
+            self.assertIn(render_constants.OUTPUT_AGENT_PUBLIC_ALLOY, outputs)
+            self.assertIn(
+                r"example\\.org",
+                outputs[render_constants.OUTPUT_AGENT_PUBLIC_ALLOY],
+            )
 
     def test_render_targets_yaml_returns_empty_list_when_unconfigured(self):
         config = render_schema.load_config(
@@ -175,10 +211,13 @@ class MinimalConfigRenderTest(unittest.TestCase):
             )
             config = render_schema.load_config(config_directory)
             outputs = render_emitters.render_all(config)
-            override_key = "workloads/otti-server/compose.override.yaml"
+            override_key = workload_output_path(
+                render_constants.OTTI_SERVER_PROJECT,
+                render_constants.OUTPUT_WORKLOAD_OVERRIDE_FILENAME,
+            )
             self.assertIn(override_key, outputs)
             override = yaml.safe_load(outputs[override_key])
-            service = override["services"]["otti-server"]
+            service = override["services"][render_constants.OTTI_SERVER_PROJECT]
             self.assertEqual(service["ports"], ["198.51.100.10:8787:8787"])
             self.assertEqual(
                 service["labels"][render_constants.OTTI_SERVER_MESH_URL_LABEL],
@@ -278,11 +317,13 @@ class MinimalConfigApplyTest(unittest.TestCase):
         outputs = render_emitters.render_all(config)
         built = bundle_module.build_bundle(
             config,
-            apply_module.workload_target(config, "otti-server"),
+            apply_module.workload_target(
+                config, render_constants.OTTI_SERVER_PROJECT
+            ),
             outputs,
         )
         self.assertIn("compose.yaml", built.files)
-        self.assertNotIn("compose.override.yaml", built.files)
+        self.assertNotIn(bundle_module.COMPOSE_OVERRIDE_FILENAME, built.files)
 
     def test_apply_rejects_ingress_flag_when_ingress_not_configured(self):
         exit_code, _, stderr = run_cli(

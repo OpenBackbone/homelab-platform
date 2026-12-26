@@ -92,13 +92,14 @@ and install `otti-agent` on your hosts:
 - [`platform/blueprints/otti-server/README.md`](platform/blueprints/otti-server/README.md) — Otti server and token minting.
 - [`platform/otti/README.md`](platform/otti/README.md) — `otti-agent` host enrollment.
 
-Optional use-case stacks (pick whichever fit your lab; none are required to run
-the core platform):
+Optional use-case stacks (none are required to run the core platform; pick
+what fits your lab or supply your own LAN-only blueprints via
+`blueprint_directories`):
 
-- **Git forge**: self-host Gitea ([`platform/blueprints/gitea/`](platform/blueprints/gitea/)) or use any external Git host.
 - **Web UI**: install [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard) as your own workload (Docker Compose or an overlay blueprint) to view the graph and open changes in a browser.
-- **Observability**: Prometheus, Loki, Grafana and blackbox probes ([`platform/blueprints/observability/README.md`](platform/blueprints/observability/README.md)) if you want metrics, logs and live container status in Otti Dashboard.
-- **Public ingress**: Traefik, Caddy and Authelia MFA ([`platform/ingress/`](platform/ingress/)) if you expose services to the internet.
+- **Public ingress**: Traefik, Caddy and Authelia MFA ([`platform/ingress/`](platform/ingress/)) if you expose services to the internet (requires `config/routes.yaml`, `zone`, `owner`, `networks.mesh`, and `ingress_edge`/`ingress_routing` roles).
+- **Git forge**: self-host Gitea ([`platform/blueprints/gitea/`](platform/blueprints/gitea/)) or use any external Git host. The bundled `gitea` blueprint expects the public ingress stack (`routes.yaml` route `gitea`, `zone`, `owner`, `networks.mesh`, and ingress roles).
+- **Observability**: Prometheus, Loki, Grafana and blackbox probes ([`platform/blueprints/observability/README.md`](platform/blueprints/observability/README.md)) if you want metrics, logs and live container status in Otti Dashboard. The bundled `observability` blueprint expects the public ingress stack (`routes.yaml` route `grafana`, `zone`, `owner`, `networks.mesh`, and ingress roles).
 
 Once `otti-server` and at least one `otti-agent` are running, walk through
 these three tasks to exercise the loop.

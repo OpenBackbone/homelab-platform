@@ -13,7 +13,7 @@ label check and change coordination API.
 | Item | Value |
 | --- | --- |
 | LAN | <http://<workload-lan-ip>:8787> |
-| EasyTier (optional) | <http://<mesh-address>:8787> (added via `compose.override.yaml` when the host has a `mesh` address) |
+| EasyTier (optional) | <http://<mesh-address>:8787> (added via `compose.override.yaml` for pipeline workloads when the host has a `mesh` address) |
 | Public route | None: no Caddy/Traefik route and no Authelia entry |
 | Image | `ghcr.io/openbackbone/otti-server:0.3.0` |
 | Data | `/data/otti-server:/var/lib/otti`, owned `65532:65532`, mode `0700` |

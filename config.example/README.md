@@ -47,7 +47,7 @@ instance that shows the same schema without real addresses, names or values.
   setting both forms is rejected. Label values on host and native service
   labels containing service references of the form `svc:<host>/...` must
   reference a declared host id.
-- `routes.yaml` *(optional; omit if you do not use the public ingress stack)*: top-level `portal` and `metrics` flags, `session_cookie`
+- `routes.yaml` *(optional; omit if you do not use the public ingress stack — note that the bundled `gitea` and `observability` reference blueprints require `routes.yaml`, `zone`, `owner`, `networks.mesh`, and ingress roles)*: top-level `portal` and `metrics` flags, `session_cookie`
   (the Authelia session cookie name), `traefik_label` (the Compose label
   Traefik discovers), optional `wildcard_cert` (default `false`),
   `reserved_hostnames` (short labels under the zone that routes may not use;

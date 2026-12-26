@@ -291,7 +291,7 @@ def render_targets_yaml(config: render_schema.Config) -> str:
         return (
             constants.RENDERED_COMMENT
             + constants.LINE_ENDING
-            + "[]"
+            + constants.EMPTY_YAML_LIST
             + constants.LINE_ENDING
         )
     lines = [constants.RENDERED_COMMENT]
@@ -519,7 +519,7 @@ def render_all(config: render_schema.Config) -> dict[str, str]:
     if (
         config.probes
         or config.routes is not None
-        or "observability" in config.workloads
+        or constants.OBSERVABILITY_PROJECT in config.workloads
     ):
         outputs[constants.OUTPUT_TARGETS_YML] = render_targets_yaml(config)
     add_outputs(outputs, render_otti_agent_outputs(config))

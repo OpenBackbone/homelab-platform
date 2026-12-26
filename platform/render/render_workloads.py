@@ -24,7 +24,7 @@ OBSERVABILITY_TEMPLATE = (
 REQUIRED_ENV_REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?")
 TEMPLATE_REFERENCE = re.compile(r"\{([^{}]+)\}")
 ENV_KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-OBSERVABILITY_PROJECT = "observability"
+OBSERVABILITY_PROJECT = constants.OBSERVABILITY_PROJECT
 HOST_ADDRESS_FIELDS = {
     "lan": constants.LAN_KEY,
     "mesh": constants.MESH_KEY,
@@ -110,19 +110,37 @@ def observability_host(config: render_schema.Config) -> dict:
     return config.hosts_by_id[host_id]
 
 
+def require_zone(config: render_schema.Config, purpose: str) -> str:
+    """Return instance.yaml zone or raise a clear ConfigError."""
+    zone = config.instance.get(constants.ZONE_KEY)
+    if zone is None:
+        raise render_schema.ConfigError(
+            f"{purpose}: instance.yaml has no {constants.ZONE_KEY}"
+        )
+    return zone
+
+
+def require_role(
+    config: render_schema.Config, role_key: str, purpose: str
+) -> str:
+    """Return one configured role host id or raise a clear ConfigError."""
+    host_id = config.instance["roles"].get(role_key)
+    if host_id is None:
+        raise render_schema.ConfigError(
+            f"{purpose}: instance.yaml has no role `{role_key}`"
+        )
+    return host_id
+
+
 def resolve_template_reference(
     config: render_schema.Config, project: str, key: str, reference: str
 ) -> str:
     """Resolve one {reference} template expression inside workload env."""
     context = f"workload `{project}` env `{key}` reference `{{{reference}}}`"
-    if reference == "zone":
-        if "zone" not in config.instance:
-            raise render_schema.ConfigError(
-                f"{context}: instance.yaml has no zone"
-            )
-        return config.instance["zone"]
+    if reference == constants.ZONE_KEY:
+        return require_zone(config, context)
     if reference == "forge.git_base":
-        git_base = config.instance.get("forge", {}).get("git_base")
+        git_base = config.instance.get(constants.FORGE_KEY, {}).get("git_base")
         if not git_base:
             raise render_schema.ConfigError(
                 f"{context}: instance.yaml has no forge.git_base"
@@ -212,40 +230,23 @@ def builtin_env_value(
 ) -> str | None:
     """Derive one generic built-in workload environment value."""
     host = workload_host(config, project)
-    zone = config.instance.get("zone")
-    roles = config.instance["roles"]
 
     if key == "HOST_LAN_IP":
         return require_address(host, constants.LAN_KEY, key)
     if key == "HOST_MESH_IP":
         return require_address(host, constants.MESH_KEY, key)
     if key == "ZONE":
-        if zone is None:
-            raise render_schema.ConfigError(
-                f"{key}: instance.yaml has no zone"
-            )
-        return zone
+        return require_zone(config, key)
     if key == "PORTAL_HOST":
-        if zone is None:
-            raise render_schema.ConfigError(
-                f"{key}: instance.yaml has no zone"
-            )
-        return f"login.{zone}"
+        return f"login.{require_zone(config, key)}"
     if key == "INGRESS_EDGE_HOST":
-        if constants.ROLE_INGRESS_EDGE not in roles:
-            raise render_schema.ConfigError(
-                f"{key}: instance.yaml has no role `ingress_edge`"
-            )
-        return roles[constants.ROLE_INGRESS_EDGE]
+        return require_role(config, constants.ROLE_INGRESS_EDGE, key)
     if key == "INGRESS_EDGE_IP":
-        if constants.ROLE_INGRESS_EDGE not in roles:
-            raise render_schema.ConfigError(
-                f"{key}: instance.yaml has no role `ingress_edge`"
-            )
-        edge_host = config.hosts_by_id[roles[constants.ROLE_INGRESS_EDGE]]
+        edge_host_id = require_role(config, constants.ROLE_INGRESS_EDGE, key)
+        edge_host = config.hosts_by_id[edge_host_id]
         return require_address(edge_host, constants.MESH_KEY, key)
     if key == "OTTI_SERVER_HOST":
-        return roles[constants.ROLE_OTTI_SERVER]
+        return require_role(config, constants.ROLE_OTTI_SERVER, key)
     if key == "OBSERVABILITY_HOST":
         return observability_host(config)["id"]
     if key == "GITEA_HOST":
@@ -629,9 +630,9 @@ def render_observability_prometheus(config: render_schema.Config) -> str:
 def render_public_alloy(config: render_schema.Config) -> str:
     """Render the edge public.alloy scrape config from its template."""
     template = OBSERVABILITY_TEMPLATE.read_text(encoding=constants.UTF8_ENCODING)
-    domain = config.instance.get(
-        constants.PUBLIC_DOMAIN_KEY, config.instance["zone"]
-    )
+    domain = config.instance.get(constants.PUBLIC_DOMAIN_KEY)
+    if domain is None:
+        domain = require_zone(config, constants.OUTPUT_AGENT_PUBLIC_ALLOY)
     escaped_domain = domain.replace(".", chr(92) * 2 + ".")
     return template.replace("__ZONE_REGEX__", escaped_domain)
 
@@ -654,7 +655,7 @@ def render_workload_outputs(config: render_schema.Config) -> dict[str, str]:
             ] = yaml_document_text(override)
     if (
         constants.PUBLIC_DOMAIN_KEY in config.instance
-        or "zone" in config.instance
+        or constants.ZONE_KEY in config.instance
     ):
         outputs[constants.OUTPUT_AGENT_PUBLIC_ALLOY] = render_public_alloy(
             config
