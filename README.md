@@ -1,6 +1,10 @@
-# otti-platform
+<p align="center">
+  <img src="assets/otti-platform.png" width="128" height="128" alt="otti-platform">
+</p>
 
-Let your agents deploy and update your apps on your own machines.
+<h1 align="center">otti-platform</h1>
+
+<p align="center">Let your agents deploy and update your apps on your own machines.</p>
 
 ## Why
 
