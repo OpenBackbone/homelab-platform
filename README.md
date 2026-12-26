@@ -13,8 +13,8 @@ tracks the live topology, blast radius and open changes, and
 ```mermaid
 flowchart LR
   Owner[Owner demand] --> Agent[Coding agent or operator]
-  Agent -->|"1. edit config/ &amp; render"| Repo[(Git / Gitea)]
-  Agent -->|"2. check impact &amp; open change"| Otti[otti-server]
+  Agent -->|"1. edit config/ and render"| Repo[(Git / Gitea)]
+  Agent -->|"2. check impact and open change"| Otti[otti-server]
   Agent -->|"3. apply.py over SSH"| Hosts[Hosts: Compose, ingress, observability]
   Hosts -->|"otti-agent reports"| Otti
   Otti --> Dash[Otti Dashboard]
@@ -67,7 +67,7 @@ Requirements: Python 3.9+ and either [uv](https://docs.astral.sh/uv/) or
    uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
      python platform/apply/apply.py --config config --all-workloads --diff
    uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
-     python platform/apply/apply.py --config config --project otti-server
+     python platform/apply/apply.py --config config --project demo
    ```
    Host-only secrets stay on each host in `/data/<project>/.env` (Caddy:
    `/data/caddy/.env`, mode `0600`) and are never committed or included in a
@@ -83,23 +83,37 @@ npx skills add OpenBackbone/otti
 
 ## First tasks after setup
 
-Once `otti-server`, `observability`, `otti-dashboard`, and at least one
-`otti-agent` are running (using the blueprints under `platform/blueprints/`),
-walk through these three tasks to exercise the full loop.
+Before starting, deploy the core stack by adding a `config/workloads/<name>.yaml`
+file for each blueprint and running `apply.py --project <name>`, then install
+`otti-agent` on your hosts:
+
+- [`platform/blueprints/otti-server/README.md`](platform/blueprints/otti-server/README.md) — Otti server and token minting.
+- [`platform/blueprints/observability/README.md`](platform/blueprints/observability/README.md) — Prometheus, Loki, Grafana and blackbox probes.
+- [`platform/blueprints/otti-dashboard/README.md`](platform/blueprints/otti-dashboard/README.md) — Otti Dashboard web UI.
+- [`platform/otti/README.md`](platform/otti/README.md) — `otti-agent` host enrollment.
+
+Once those are running, walk through these three tasks to exercise the loop.
 
 ### 1. Deploy a service
 
-Ask your agent (or edit by hand) to add a workload under `config/workloads/`
-and an optional route in `config/routes.yaml` (using `config.example/workloads/demo.yaml`
-as a template), then render, diff and deploy it:
+Ask your agent (or edit by hand) to add a new workload `hello` — a Compose
+blueprint under your overlay `blueprints/hello/` (enabled via
+`blueprint_directories` in `config/instance.yaml`), a matching
+`config/workloads/hello.yaml` (using `config.example/workloads/demo.yaml` as a
+template), and an optional route in `config/routes.yaml`. Then validate, diff
+and deploy it with an Otti write token (`OTTI_WRITE_TOKEN` or
+`--otti-token-file`; `apply.py` resolves the server from `OTTI_SERVER` or
+`roles.otti_server`, and accepts `--no-otti` for an untracked deploy — see
+[`platform/apply/README.md`](platform/apply/README.md)):
 
 ```sh
 uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
-  python platform/render/render.py --config config --out /tmp/rendered-demo
+  python platform/render/render.py --config config --out /tmp/rendered-hello
 uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
-  python platform/apply/apply.py --config config --project demo --diff
-uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
-  python platform/apply/apply.py --config config --project demo
+  python platform/apply/apply.py --config config --project hello --diff
+OTTI_WRITE_TOKEN="<write-token>" \
+  uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
+  python platform/apply/apply.py --config config --project hello
 ```
 
 `apply.py` opens an Otti change, syncs the rendered Compose bundle over SSH,
@@ -108,11 +122,12 @@ brings the service up, waits for its healthcheck, and closes the change.
 ### 2. Watch it appear in Otti and Otti Dashboard
 
 Within one heartbeat interval, `otti-agent` reports the running container and
-its `io.otti.*` labels to `otti-server`:
+its `io.otti.*` labels to `otti-server` (service nodes are addressed as
+`svc:<host>/<project>/<service>`, or by unique service name):
 
 ```sh
-otti where demo
-otti impact control-01
+otti where svc:<host>/hello/hello
+otti impact <host>
 ```
 
 Then open Otti Dashboard (`http://<dashboard-host-lan-ip>:8099/`):
@@ -127,8 +142,8 @@ Before changing a shared dependency or workload, check its blast radius and
 reserve it so another agent won't collide with your work:
 
 ```sh
-otti impact demo
-otti change open --intent "update demo config" --actor your-name --touch demo
+otti impact svc:<host>/hello/hello
+otti change open --intent "update hello config" --actor your-name --touch svc:<host>/hello/hello
 otti change list
 ```
 
