@@ -36,25 +36,29 @@ Edit `config/instance.yaml`, `config/hosts.yaml` and `config/workloads/*.yaml`
 `routes.yaml`, `probes.yaml`, `networks.mesh`, `forge`, `zone`, `owner` and the
 ingress roles; they only serve the optional stacks below.
 
-Validate and check what would change, without touching a host:
+Validate offline, then compare with what is on the hosts (`--diff` reads them
+over SSH but changes nothing):
 
 ```sh
 py platform/render/render.py --config config --out "$(mktemp -d)"
 py -m unittest discover -s tests
+py platform/apply/apply.py --config config --all-workloads --list-targets
 py platform/apply/apply.py --config config --all-workloads --diff
 ```
 
 ## 2. Start Otti
 
-Add `config/workloads/otti-server.yaml`, deploy it with
-`py platform/apply/apply.py --config config --project otti-server`, mint
+Add `config/workloads/otti-server.yaml` and deploy it with
+`py platform/apply/apply.py --config config --project otti-server --no-otti`
+(there is no Otti yet to track this first deploy). Then mint
 tokens ([server blueprint](../platform/blueprints/otti-server/README.md)), and
 install `otti-agent` on each host ([agent install](../platform/otti/README.md)).
 
 ## 3. Deploy your first app
 
 Put a Compose blueprint in your own overlay directory, for example
-`../blueprints/hello/`, and point `config/instance.yaml` at it:
+`blueprints/hello/` next to `config/`, and point `config/instance.yaml` at it
+(overlay paths are relative to `config/`):
 
 ```yaml
 blueprint_directories: [../blueprints]
@@ -70,8 +74,8 @@ OTTI_WRITE_TOKEN="<write-token>" py platform/apply/apply.py --config config --pr
 ```
 
 `apply.py` opens an Otti change, syncs the bundle over SSH, starts the service,
-waits for its healthcheck and closes the change. Within one heartbeat the
-service appears in Otti as `svc:<host>/hello/hello`, and in
+waits for its healthcheck and closes the change. After the agent's next
+inventory snapshot (every five minutes by default) the service appears in Otti as `svc:<host>/hello/hello`, and in
 [otti-dashboard](https://github.com/OpenBackbone/otti-dashboard) if you run it.
 Before changing it later, follow Otti's
 [coordination routine](https://github.com/OpenBackbone/otti/blob/main/docs/how-it-works.md#how-agents-avoid-colliding).
