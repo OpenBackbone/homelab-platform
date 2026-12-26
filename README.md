@@ -83,13 +83,15 @@ npx skills add OpenBackbone/otti
 
 ## First tasks after setup
 
-Before starting, deploy the core stack by adding a `config/workloads/<name>.yaml`
-file for each blueprint and running `apply.py --project <name>`, then install
-`otti-agent` on your hosts:
+Before starting, deploy the core stack (`otti-server` and `observability`) by
+adding a `config/workloads/<name>.yaml` file for each blueprint and running
+`apply.py --project <name>`, then install `otti-agent` on your hosts. We also
+recommend installing [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard)
+as your own workload so you can see the live graph and changes in a browser:
 
 - [`platform/blueprints/otti-server/README.md`](platform/blueprints/otti-server/README.md) — Otti server and token minting.
 - [`platform/blueprints/observability/README.md`](platform/blueprints/observability/README.md) — Prometheus, Loki, Grafana and blackbox probes.
-- [`platform/blueprints/otti-dashboard/README.md`](platform/blueprints/otti-dashboard/README.md) — Otti Dashboard web UI.
+- [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard) — recommended read-only web UI (run via Docker Compose or your own blueprint overlay).
 - [`platform/otti/README.md`](platform/otti/README.md) — `otti-agent` host enrollment.
 
 Once those are running, walk through these three tasks to exercise the loop.
@@ -162,7 +164,7 @@ otti change close <change-id>
 | --- | --- |
 | `platform/render/` | Schema validation and config rendering. |
 | `platform/apply/` | Generic SSH deploy runner, bundles, Otti client and transport. |
-| `platform/blueprints/` | Generic workload blueprints (`gitea`, `observability`, `otti-dashboard`, `otti-server`). |
+| `platform/blueprints/` | Generic workload blueprints (`gitea`, `observability`, `otti-server`). |
 | `platform/ingress/` | Traefik routing, Caddy edge and Authelia authentication. |
 | `platform/agents/` | Host agents: EasyTier and observability Alloy. |
 | `platform/otti/` | Otti agent installation and refresh helpers. |
