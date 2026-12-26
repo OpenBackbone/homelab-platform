@@ -34,16 +34,15 @@ flowchart LR
 
 ## Get started
 
-1. Use any coding agent that supports skills.
-2. Install the Otti skill:
+Copy this prompt into your coding agent:
 
-   ```sh
-   npx skills add OpenBackbone/otti
-   ```
-
-3. Ask your agent: *"Set up otti-platform on my machines by following
-   https://github.com/OpenBackbone/otti-platform/blob/main/docs/manual-setup.md,
-   then deploy a hello-world app."*
+```text
+Set up otti-platform on my machines. First install the Otti skill with
+`npx skills add OpenBackbone/otti`, then follow the setup guide:
+https://github.com/OpenBackbone/otti-platform/blob/main/docs/manual-setup.md
+Keep my config in a private repo, deploy a hello-world app, and ask me
+before installing anything, opening a port or storing a secret.
+```
 
 You can also follow the [manual setup guide](docs/manual-setup.md) yourself.
 
