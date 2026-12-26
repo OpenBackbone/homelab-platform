@@ -1,15 +1,37 @@
 # otti-platform
 
-Reusable infrastructure code for an [OpenBackbone/Otti](https://github.com/OpenBackbone/otti)
-homelab. It validates an instance config and renders every generated artifact:
-SSH and deploy host maps, ingress (Traefik, Caddy, Authelia), Prometheus probe
-targets, observability agents, Otti agent configs and per-workload Compose
-overrides and `.env` files. It also provides the generic deploy runner and a
-set of generic workload blueprints.
+Reusable, declarative infrastructure for an agent-operated homelab built on
+[OpenBackbone/otti](https://github.com/OpenBackbone/otti).
 
-Instance data lives outside this repository: copy `config.example/` to your
-own `config/` directory and keep real addresses, domains, credentials and
-host-only secrets out of Git.
+Describe your hosts, routes, probes and workloads once in a `config/` directory
+and let agents (or CI) validate, render and deploy them over SSH — while Otti
+tracks the live topology, blast radius and open changes, and
+[Otti Dashboard](https://github.com/OpenBackbone/otti-dashboard) visualizes it.
+
+## How the pieces fit
+
+```mermaid
+flowchart LR
+  Owner[Owner demand] --> Agent[Coding agent or operator]
+  Agent -->|"1. edit config/ &amp; render"| Repo[(Git / Gitea)]
+  Agent -->|"2. check impact &amp; open change"| Otti[otti-server]
+  Agent -->|"3. apply.py over SSH"| Hosts[Hosts: Compose, ingress, observability]
+  Hosts -->|"otti-agent reports"| Otti
+  Otti --> Dash[Otti Dashboard]
+  Hosts -->|"Prometheus + blackbox"| Dash
+  Dash -->|"status, graph, blast radius"| Owner
+```
+
+| Repo | Role |
+| --- | --- |
+| [`OpenBackbone/otti`](https://github.com/OpenBackbone/otti) | Live infrastructure graph, blast radius (`otti impact`), change coordination (`otti change`), and the setup skill (`npx skills add OpenBackbone/otti`). |
+| [`OpenBackbone/otti-platform`](https://github.com/OpenBackbone/otti-platform) | This repo: schema validation, artifact renderer (`platform/render/`), SSH deploy runner (`platform/apply/`), ingress, host agents, and generic blueprints. |
+| [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard) | Read-only web UI for the Otti graph, open changes, blast radius, and live Prometheus container/probe status. |
+| [`OpenBackbone/pudu`](https://github.com/OpenBackbone/pudu) | Optional linter that finds duplicate rules across `AGENTS.md` and skills. |
+
+Instance data lives outside this repository: copy `config.example/` to your own
+`config/` directory and keep real addresses, domains, credentials and host-only
+secrets out of Git.
 
 ## Quickstart
 
@@ -20,6 +42,9 @@ Requirements: Python 3.9+ and either [uv](https://docs.astral.sh/uv/) or
    ```sh
    cp -R config.example config
    ```
+   Edit `config/instance.yaml`, `config/hosts.yaml`, `config/routes.yaml`,
+   `config/probes.yaml`, and `config/workloads/*.yaml` for your machines. See
+   [`config.example/README.md`](config.example/README.md) for every field.
 2. Render and validate it:
    ```sh
    uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
@@ -42,12 +67,79 @@ Requirements: Python 3.9+ and either [uv](https://docs.astral.sh/uv/) or
    uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
      python platform/apply/apply.py --config config --all-workloads --diff
    uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
-     python platform/apply/apply.py --config config --project demo
+     python platform/apply/apply.py --config config --project otti-server
    ```
    Host-only secrets stay on each host in `/data/<project>/.env` (Caddy:
    `/data/caddy/.env`, mode `0600`) and are never committed or included in a
-   deploy bundle. See `platform/apply/README.md` for target selection, bundles
-   and Otti tracking.
+   deploy bundle. See [`platform/apply/README.md`](platform/apply/README.md)
+   for target selection, bundles and Otti tracking.
+
+If you use a coding agent, install the Otti skill so it knows how to enroll
+hosts and reserve blast radii automatically:
+
+```sh
+npx skills add OpenBackbone/otti
+```
+
+## First tasks after setup
+
+Once `otti-server`, `observability`, `otti-dashboard`, and at least one
+`otti-agent` are running (using the blueprints under `platform/blueprints/`),
+walk through these three tasks to exercise the full loop.
+
+### 1. Deploy a service
+
+Ask your agent (or edit by hand) to add a workload under `config/workloads/`
+and an optional route in `config/routes.yaml` (using `config.example/workloads/demo.yaml`
+as a template), then render, diff and deploy it:
+
+```sh
+uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
+  python platform/render/render.py --config config --out /tmp/rendered-demo
+uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
+  python platform/apply/apply.py --config config --project demo --diff
+uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
+  python platform/apply/apply.py --config config --project demo
+```
+
+`apply.py` opens an Otti change, syncs the rendered Compose bundle over SSH,
+brings the service up, waits for its healthcheck, and closes the change.
+
+### 2. Watch it appear in Otti and Otti Dashboard
+
+Within one heartbeat interval, `otti-agent` reports the running container and
+its `io.otti.*` labels to `otti-server`:
+
+```sh
+otti where demo
+otti impact control-01
+```
+
+Then open Otti Dashboard (`http://<dashboard-host-lan-ip>:8099/`):
+
+- In **Status**, find the new service tile under its host and verify it turns `up`.
+- Switch to **Services** or **Ingress** and click the node to inspect its
+  dependencies, routes and blast radius.
+
+### 3. Coordinate a change safely
+
+Before changing a shared dependency or workload, check its blast radius and
+reserve it so another agent won't collide with your work:
+
+```sh
+otti impact demo
+otti change open --intent "update demo config" --actor your-name --touch demo
+otti change list
+```
+
+While the change is open, click the node in Otti Dashboard to see the active
+change highlighted in the details panel (a second `otti change open` on an
+overlapping node exits `3` with `409 change_conflict`). When your update is
+verified, close the reservation:
+
+```sh
+otti change close <change-id>
+```
 
 ## Layout
 
@@ -55,17 +147,18 @@ Requirements: Python 3.9+ and either [uv](https://docs.astral.sh/uv/) or
 | --- | --- |
 | `platform/render/` | Schema validation and config rendering. |
 | `platform/apply/` | Generic SSH deploy runner, bundles, Otti client and transport. |
-| `platform/blueprints/` | Generic workload blueprints (`gitea`, `observability`, `otti-server`). |
+| `platform/blueprints/` | Generic workload blueprints (`gitea`, `observability`, `otti-dashboard`, `otti-server`). |
 | `platform/ingress/` | Traefik routing, Caddy edge and Authelia authentication. |
-| `platform/agents/` | Host agents: EasyTier, observability Alloy and GPU exporter. |
+| `platform/agents/` | Host agents: EasyTier and observability Alloy. |
 | `platform/otti/` | Otti agent installation and refresh helpers. |
 | `config.example/` | Synthetic `example.com` instance config and config reference. |
 | `tests/` | Offline platform tests against `config.example/` and synthetic fixtures. |
 
 ## Configuration and blueprints
 
-`config.example/README.md` describes every config file. `platform/render/README.md`
-documents the renderer, environment templates and Prometheus scrape jobs.
+[`config.example/README.md`](config.example/README.md) describes every config
+file. [`platform/render/README.md`](platform/render/README.md) documents the
+renderer, environment templates and Prometheus scrape jobs.
 
 Instance-specific blueprints live outside the platform. Add one or more overlay
 directories to `config/instance.yaml`:
