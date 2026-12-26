@@ -1,0 +1,53 @@
+name: otti-dashboard
+
+# Otti Dashboard runs on its configured workload host. Graph and open changes
+# are read from otti-server with a read-scoped token in the host-only .env.
+# Live container and probe state come from Prometheus and its blackbox exporter
+# on the observability host. This container has no Docker socket, no control
+# network, and no write path.
+
+services:
+  otti-dashboard:
+    image: ${IMAGE:?}
+    labels:
+      io.otti.metadata.designation: tool
+      io.otti.metadata.access_scope: public
+      io.otti.metadata.lan_url: http://${HOST_LAN_IP:?}:8099/
+      io.otti.depends_on.otti-server.target: svc:${OTTI_SERVER_HOST:?}/otti-server/otti-server
+      io.otti.depends_on.otti-server.note: graph and open changes
+      io.otti.depends_on.prometheus.target: svc:${OBSERVABILITY_HOST:?}/observability/prometheus
+      io.otti.depends_on.prometheus.note: metrics query
+      io.otti.depends_on.blackbox.target: svc:${OBSERVABILITY_HOST:?}/observability/blackbox
+      io.otti.depends_on.blackbox.note: probe metrics
+    pull_policy: missing
+    restart: unless-stopped
+    ports:
+      - "${HOST_LAN_IP:?}:8099:8099"
+    environment:
+      DASHBOARD_LISTEN: "0.0.0.0:8099"
+      DASHBOARD_OTTI_URL: "${DASHBOARD_OTTI_URL:?set DASHBOARD_OTTI_URL in .env}"
+      DASHBOARD_OTTI_READ_TOKEN: "${DASHBOARD_OTTI_READ_TOKEN:?set DASHBOARD_OTTI_READ_TOKEN in .env}"
+      DASHBOARD_PROMETHEUS_URL: "${PROMETHEUS_URL:?}"
+      DASHBOARD_GRAFANA_URL: "${GRAFANA_URL:?}"
+      DASHBOARD_GRAFANA_DASHBOARD: "${DASHBOARD_GRAFANA_DASHBOARD:-homelab-container}"
+      RUST_LOG: info
+    networks:
+      - default
+      - homelab-ingress
+    healthcheck:
+      # /healthz is process liveness; /readyz becomes ok after the first Otti
+      # graph and changes fetch and stays failed while Otti is unavailable.
+      test: ["CMD-SHELL", "/usr/local/bin/otti-dashboard healthcheck /healthz && /usr/local/bin/otti-dashboard healthcheck /readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  homelab-ingress:
+    external: true

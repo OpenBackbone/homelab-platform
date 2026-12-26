@@ -29,6 +29,7 @@ FORBIDDEN_INSTANCE_VALUES = re.compile(
 EXPECTED_BLUEPRINT_PROJECTS = (
     "gitea",
     "observability",
+    "otti-dashboard",
     "otti-server",
 )
 
@@ -1068,6 +1069,53 @@ class StaticPlatformTest(unittest.TestCase):
         ).read_text(encoding=render_constants.UTF8_ENCODING)
         self.assertNotIn("GRAFANA_ROOT_URL", notifications)
         self.assertIn("${GF_SERVER_ROOT_URL}", notifications)
+
+    def test_otti_dashboard_blueprint_renders_expected_env(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            config_directory = copy_example_config(temporary_directory)
+            write_yaml_document(
+                config_directory / "workloads" / "observability.yaml",
+                {"format": 1, "host": "worker-01"},
+            )
+            write_yaml_document(
+                config_directory / "workloads" / "otti-dashboard.yaml",
+                {
+                    "format": 1,
+                    "image": "ghcr.io/openbackbone/otti-dashboard:0.1.0",
+                    "host": "control-01",
+                    "env": {
+                        "DASHBOARD_OTTI_URL": "http://{role.otti_server.lan}:8787",
+                    },
+                },
+            )
+
+            def add_grafana_route(document):
+                document["routes"].append({
+                    "name": "grafana",
+                    "hostname": "grafana.example.com",
+                    "access": "browser-mfa",
+                    "via": "traefik",
+                    "target": {"host": "worker-01", "port": 3000},
+                })
+
+            update_yaml_document(
+                config_directory / "routes.yaml", add_grafana_route
+            )
+            config = render_schema.load_config(config_directory)
+            env_text = render_workloads.render_workload_env(
+                config, "otti-dashboard"
+            )
+            self.assertIn(
+                "IMAGE=ghcr.io/openbackbone/otti-dashboard:0.1.0\n", env_text
+            )
+            self.assertIn("HOST_LAN_IP=192.0.2.10\n", env_text)
+            self.assertIn("OTTI_SERVER_HOST=control-01\n", env_text)
+            self.assertIn("OBSERVABILITY_HOST=worker-01\n", env_text)
+            self.assertIn("PROMETHEUS_URL=http://192.0.2.20:9090\n", env_text)
+            self.assertIn("GRAFANA_URL=https://grafana.example.com\n", env_text)
+            self.assertIn(
+                "DASHBOARD_OTTI_URL=http://192.0.2.10:8787\n", env_text
+            )
 
 
 if __name__ == "__main__":
