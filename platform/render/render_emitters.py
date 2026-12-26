@@ -231,23 +231,24 @@ def build_probe_entries(config: render_schema.Config) -> list[dict]:
             constants.KIND_KEY: constants.KIND_LOCAL,
             constants.PROBE_MODULE_KEY: probe["module"],
         })
-    for route in config.routes["routes"]:
-        module = route.get(constants.ROUTE_PROBE_MODULE_KEY)
-        if module is None:
-            module = (
-                constants.MODULE_HTTP_MFA
-                if route["access"] == constants.ACCESS_BROWSER_MFA
-                else constants.MODULE_HTTP_2XX
-            )
-        entries.append({
-            constants.TARGET_KEY: (
-                f"https://{route['hostname']}{route['probe_path']}"
-            ),
-            constants.SERVICE_KEY: external_probe_service(route),
-            constants.KIND_KEY: constants.KIND_EXTERNAL,
-            constants.PROBE_MODULE_KEY: module,
-            constants.ROUTE_KEY: route["hostname"],
-        })
+    if config.routes is not None:
+        for route in config.routes["routes"]:
+            module = route.get(constants.ROUTE_PROBE_MODULE_KEY)
+            if module is None:
+                module = (
+                    constants.MODULE_HTTP_MFA
+                    if route["access"] == constants.ACCESS_BROWSER_MFA
+                    else constants.MODULE_HTTP_2XX
+                )
+            entries.append({
+                constants.TARGET_KEY: (
+                    f"https://{route['hostname']}{route['probe_path']}"
+                ),
+                constants.SERVICE_KEY: external_probe_service(route),
+                constants.KIND_KEY: constants.KIND_EXTERNAL,
+                constants.PROBE_MODULE_KEY: module,
+                constants.ROUTE_KEY: route["hostname"],
+            })
     return entries
 
 
@@ -286,6 +287,13 @@ def format_yaml_scalar(value: str) -> str:
 def render_targets_yaml(config: render_schema.Config) -> str:
     """Render prometheus/targets.yml from local probes and routes."""
     entries = sorted(build_probe_entries(config), key=probe_sort_key)
+    if not entries:
+        return (
+            constants.RENDERED_COMMENT
+            + constants.LINE_ENDING
+            + constants.EMPTY_YAML_LIST
+            + constants.LINE_ENDING
+        )
     lines = [constants.RENDERED_COMMENT]
     for entry in entries:
         lines.append(constants.TARGETS_ENTRY_LINE)
@@ -371,9 +379,12 @@ def build_otti_agent_document(
         dict(collector) for collector in otti["collectors"]
     ]
     if otti["native_services"]:
+        configured_routes = (
+            config.routes["routes"] if config.routes is not None else ()
+        )
         route_by_name = {
             route["name"]: route
-            for route in config.routes["routes"]
+            for route in configured_routes
             if route["name"] is not None
         }
         native_services = []
@@ -499,12 +510,21 @@ def render_all(config: render_schema.Config) -> dict[str, str]:
         constants.OUTPUT_SSH_CONFIG: render_ssh_config(config),
         constants.OUTPUT_HOSTS_JSON: render_deploy_hosts_json(config),
         constants.OUTPUT_SYNC_HOSTS_TSV: render_deploy_sync_hosts_tsv(config),
-        constants.OUTPUT_ROUTES_JSON: render_routes_json(config),
-        constants.OUTPUT_INGRESS_HOSTS_TSV: render_ingress_hosts_tsv(config),
-        constants.OUTPUT_TARGETS_YML: render_targets_yaml(config),
     }
+    if config.routes is not None:
+        outputs[constants.OUTPUT_ROUTES_JSON] = render_routes_json(config)
+        outputs[constants.OUTPUT_INGRESS_HOSTS_TSV] = render_ingress_hosts_tsv(
+            config
+        )
+    if (
+        config.probes
+        or config.routes is not None
+        or constants.OBSERVABILITY_PROJECT in config.workloads
+    ):
+        outputs[constants.OUTPUT_TARGETS_YML] = render_targets_yaml(config)
     add_outputs(outputs, render_otti_agent_outputs(config))
-    add_outputs(outputs, render_ingress.render_ingress_outputs(config))
+    if config.routes is not None:
+        add_outputs(outputs, render_ingress.render_ingress_outputs(config))
     if __package__:
         from . import render_workloads
     else:

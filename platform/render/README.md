@@ -12,21 +12,21 @@ Paths are relative to `--out`:
 | `ssh/config` | SSH config for host aliases |
 | `deploy/hosts.json` | Deploy host map |
 | `deploy/sync-hosts.tsv` | Host sync list (`[build_on, host]`, duplicates removed) |
-| `ingress/routes.json` | Normalized route manifest |
-| `ingress/hosts.tsv` | Ingress host table |
-| `ingress/caddy/Caddyfile` | Public edge Caddyfile |
-| `ingress/traefik/edge.yaml` | Edge Traefik static config |
-| `ingress/traefik/dashboard.yaml` | Traefik dashboard config |
-| `ingress/traefik/<route>.yaml` | Fixed Traefik route files |
-| `ingress/traefik/compose.override.yaml` | Traefik Compose override |
-| `ingress/traefik/.env` | Traefik environment |
-| `ingress/authelia/configuration.yml` | Authelia configuration |
-| `ingress/compose/<project>.json` | Compose labels for ingress-managed projects |
-| `prometheus/targets.yml` | Blackbox probe targets |
+| `ingress/routes.json` | Normalized route manifest (when `routes.yaml` is present) |
+| `ingress/hosts.tsv` | Ingress host table (when `routes.yaml` is present) |
+| `ingress/caddy/Caddyfile` | Public edge Caddyfile (when `routes.yaml` is present) |
+| `ingress/traefik/edge.yaml` | Edge Traefik static config (when `routes.yaml` is present) |
+| `ingress/traefik/dashboard.yaml` | Traefik dashboard config (when `routes.yaml` is present) |
+| `ingress/traefik/<route>.yaml` | Fixed Traefik route files (when `routes.yaml` is present) |
+| `ingress/traefik/compose.override.yaml` | Traefik Compose override (when `routes.yaml` is present) |
+| `ingress/traefik/.env` | Traefik environment (when `routes.yaml` is present) |
+| `ingress/authelia/configuration.yml` | Authelia configuration (when `routes.yaml` is present) |
+| `ingress/compose/<project>.json` | Compose labels for ingress-managed projects (when `routes.yaml` is present) |
+| `prometheus/targets.yml` | Blackbox probe targets (when `probes.yaml` defines probes, `routes.yaml` is present, or `observability` workload is present) |
 | `workloads/<project>/.env` | Sorted `KEY=VALUE` file for every pipeline workload (see below) |
-| `workloads/<project>/compose.override.yaml` | Dynamic `io.otti.route.*` and `io.otti.depends_on.alloy-*` labels |
-| `workloads/observability/prometheus/prometheus.yml` | Clean Prometheus config |
-| `agents/observability-agent/hosts/public.alloy` | Edge Alloy scrape config |
+| `workloads/<project>/compose.override.yaml` | Dynamic `io.otti.route.*`, `io.otti.depends_on.alloy-*`, and optional `otti-server` mesh bindings |
+| `workloads/observability/prometheus/prometheus.yml` | Clean Prometheus config (when `observability` workload is present) |
+| `agents/observability-agent/hosts/public.alloy` | Edge Alloy scrape config (when `zone` or `public_domain` is set) |
 | `otti-agent/hosts/<id>.yaml` | Otti agent host configs, including top-level `labels` from `otti.labels` |
 | `otti-agent/inventory.yaml` | Otti agentless inventory with `ssh`/`adb`/`ping`/`tcp` transports and optional `mac_address` |
 

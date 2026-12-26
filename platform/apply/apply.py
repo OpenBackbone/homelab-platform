@@ -253,11 +253,16 @@ def pipeline_workload_names(config):
 
 
 def ingress_target_map(config):
-    """Build target objects for every ingress component keyed by component."""
+    """Build target objects for every configured ingress component."""
+    if config.routes is None:
+        return {}
     targets = {}
+    roles = config.instance["roles"]
     for group, components in bundle_module.INGRESS_GROUP_COMPONENTS.items():
         role_key = ROLE_FOR_INGRESS_GROUP[group]
-        host_id = config.instance["roles"][role_key]
+        if role_key not in roles:
+            continue
+        host_id = roles[role_key]
         host = config.hosts_by_id[host_id]
         for component in components:
             targets[component] = bundle_module.Target(
@@ -339,7 +344,8 @@ def changed_file_targets(config, changed_paths, repository_root=None):
         elif path == "config/routes.yaml":
             for component in ingress_map:
                 selected.add((bundle_module.INGRESS_KIND, component))
-            for route in config.routes.get(
+            routes_document = config.routes or {}
+            for route in routes_document.get(
                 render_constants.ROUTES_KEY, []
             ):
                 compose = route.get("compose")
@@ -352,12 +358,13 @@ def changed_file_targets(config, changed_paths, repository_root=None):
                     )
             if observability_selected:
                 add_workload(bundle_module.OBSERVABILITY_PROJECT)
-            routing_host = config.instance["roles"][
+            routing_host = config.instance["roles"].get(
                 render_constants.ROLE_INGRESS_ROUTING
-            ]
-            for project in pipeline:
-                if config.workloads[project].get("host") == routing_host:
-                    add_workload(project)
+            )
+            if routing_host is not None:
+                for project in pipeline:
+                    if config.workloads[project].get("host") == routing_host:
+                        add_workload(project)
         elif path in ("config/hosts.yaml", "config/instance.yaml") or (
             path == "platform/render"
             or path.startswith("platform/render/")
@@ -367,12 +374,14 @@ def changed_file_targets(config, changed_paths, repository_root=None):
             for component in ingress_map:
                 selected.add((bundle_module.INGRESS_KIND, component))
         elif path.startswith("platform/ingress/traefik/"):
-            selected.add((bundle_module.INGRESS_KIND, "traefik"))
+            if "traefik" in ingress_map:
+                selected.add((bundle_module.INGRESS_KIND, "traefik"))
         elif path.startswith("platform/ingress/caddy/") or path.startswith(
             "platform/ingress/authelia/"
         ):
             for component in bundle_module.INGRESS_GROUP_COMPONENTS["edge"]:
-                selected.add((bundle_module.INGRESS_KIND, component))
+                if component in ingress_map:
+                    selected.add((bundle_module.INGRESS_KIND, component))
     return selected
 
 
@@ -424,6 +433,11 @@ def resolve_targets(config, arguments, changed_paths):
         )
         for group in groups:
             for component in bundle_module.INGRESS_GROUP_COMPONENTS[group]:
+                if component not in ingress_map:
+                    raise ApplyError(
+                        "ingress is not configured (add config/routes.yaml "
+                        "and ingress roles to deploy ingress)"
+                    )
                 selected.add((bundle_module.INGRESS_KIND, component))
 
     if changed_paths:

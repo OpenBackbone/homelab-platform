@@ -1,0 +1,5 @@
+format: 1
+host: lab-01
+image: ghcr.io/example/hello:1.0.0
+env:
+  OTTI_URL: "http://{role.otti_server.lan}:8787"

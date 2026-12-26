@@ -1,0 +1,7 @@
+format: 1
+probes:
+  - service: otti-server
+    host: lab-01
+    port: 8787
+    path: /v1/meta
+    module: http_2xx
