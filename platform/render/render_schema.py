@@ -76,7 +76,7 @@ class Config:
     instance: dict
     hosts: list[dict]
     hosts_by_id: dict[str, dict]
-    routes: dict
+    routes: dict | None
     probes: list[dict]
     workloads: dict[str, dict]
     blueprint_directories: tuple[Path, ...] = ()
@@ -153,13 +153,16 @@ def parse_instance(config_directory: Path) -> dict:
     document = load_checked_document(path, "instance")
     networks = {}
     for key in (constants.LAN_KEY, constants.MESH_KEY):
+        if key not in document["networks"]:
+            continue
         try:
             networks[key] = ipaddress.IPv4Network(document["networks"][key], strict=True)
         except ValueError:
             fail(f"{path}: $.networks.{key}: invalid IPv4 CIDR `{document['networks'][key]}`")
-    document[constants.PUBLIC_DOMAIN_KEY] = document.get(
-        constants.PUBLIC_DOMAIN_KEY, document["zone"]
-    )
+    if "zone" in document:
+        document[constants.PUBLIC_DOMAIN_KEY] = document.get(
+            constants.PUBLIC_DOMAIN_KEY, document["zone"]
+        )
     return {**document, "networks": networks}
 
 
@@ -264,6 +267,11 @@ def parse_hosts(
             if key not in raw:
                 continue
             address = str(ipaddress.IPv4Address(raw[key]))
+            if key == constants.MESH_KEY and key not in networks:
+                fail(
+                    f"{prefix}.{key}: host `{host_id}` sets mesh address "
+                    "but instance.yaml has no networks.mesh"
+                )
             network = networks.get(key)
             if network is not None and ipaddress.IPv4Address(address) not in network:
                 fail(f"{prefix}.{key}: `{address}` is outside networks.{key} `{network}`")
@@ -447,9 +455,14 @@ def load_workloads(
 def parse_routes(
     config_directory: Path, instance: dict,
     hosts_by_id: dict[str, dict], workloads: dict[str, dict],
-) -> dict:
-    """Load, validate and normalize routes.yaml."""
+) -> dict | None:
+    """Load, validate and normalize optional routes.yaml."""
     path = config_directory / "routes.yaml"
+    if not path.is_file():
+        return None
+    for required_field in ("zone", "owner"):
+        if required_field not in instance:
+            fail(f"{path}: routes.yaml requires instance.yaml `{required_field}`")
     document = load_checked_document(path, "routes")
     routes, seen_hostnames, seen_names = [], set(), set()
     zone, portal_host = instance["zone"], f"login.{instance['zone']}"
@@ -654,8 +667,10 @@ def local_probe_target(host: dict | None, probe: dict) -> str:
     return f"{probe['scheme']}://{ip}{port_suffix}{probe['path']}"
 
 
-def route_probe_lookup(routes: dict) -> dict[str, dict]:
+def route_probe_lookup(routes: dict | None) -> dict[str, dict]:
     """Map route names and compose projects to their route definitions."""
+    if routes is None:
+        return {}
     lookup = {}
     for route in routes[constants.ROUTES_KEY]:
         if route[constants.NAME_KEY] is not None:
@@ -682,10 +697,12 @@ def route_probe_host_port(
 
 def parse_probes(
     config_directory: Path, hosts_by_id: dict[str, dict],
-    routes: dict, workloads: dict[str, dict],
+    routes: dict | None, workloads: dict[str, dict],
 ) -> list[dict]:
-    """Load, validate and normalize probes.yaml."""
+    """Load, validate and normalize optional probes.yaml."""
     path = config_directory / "probes.yaml"
+    if not path.is_file():
+        return []
     document = load_checked_document(path, "probes")
     lookup = route_probe_lookup(routes)
     probes = []
@@ -817,20 +834,26 @@ def validate_host_references(
 
 
 def validate_route_references(
-    instance: dict, hosts_by_id: dict[str, dict], routes: dict
+    instance: dict, hosts_by_id: dict[str, dict], routes: dict | None
 ) -> None:
     """Validate role-based listener addresses and native route labels."""
-    routing_host = hosts_by_id[instance["roles"][constants.ROLE_INGRESS_ROUTING]]
-    edge_host = hosts_by_id[instance["roles"][constants.ROLE_INGRESS_EDGE]]
-    route_by_name = {route[constants.NAME_KEY]: route
-                     for route in routes[constants.ROUTES_KEY]
-                     if route[constants.NAME_KEY] is not None}
-    if constants.MESH_KEY not in routing_host["addresses"]:
-        fail(f"role `ingress_routing` host `{routing_host['id']}` has no "
-             "mesh address")
-    if constants.MESH_KEY not in edge_host["addresses"]:
-        fail(f"role `ingress_edge` host `{edge_host['id']}` has no "
-             "mesh address")
+    route_by_name: dict[str, dict] = {}
+    if routes is not None:
+        roles = instance["roles"]
+        for role_key in (constants.ROLE_INGRESS_ROUTING, constants.ROLE_INGRESS_EDGE):
+            if role_key not in roles:
+                fail(f"routes.yaml requires instance.roles.{role_key}")
+        routing_host = hosts_by_id[roles[constants.ROLE_INGRESS_ROUTING]]
+        edge_host = hosts_by_id[roles[constants.ROLE_INGRESS_EDGE]]
+        route_by_name = {route[constants.NAME_KEY]: route
+                         for route in routes[constants.ROUTES_KEY]
+                         if route[constants.NAME_KEY] is not None}
+        if constants.MESH_KEY not in routing_host["addresses"]:
+            fail(f"role `ingress_routing` host `{routing_host['id']}` has no "
+                 "mesh address")
+        if constants.MESH_KEY not in edge_host["addresses"]:
+            fail(f"role `ingress_edge` host `{edge_host['id']}` has no "
+                 "mesh address")
     for host in hosts_by_id.values():
         otti = host["otti"]
         if otti is None or otti["kind"] != "agent":

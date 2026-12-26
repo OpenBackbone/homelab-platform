@@ -8,17 +8,18 @@ instance that shows the same schema without real addresses, names or values.
 
 ## Files
 
-- `instance.yaml`: `format: 1`, DNS `zone`, optional `public_domain` (defaults
-  to `zone`; used for the edge Alloy regex), IPv4 CIDRs `networks.lan` and
-  `networks.mesh`, `forge.git_base`, optional `forge.registry` (image registry
-  prefix, no leading or trailing slash, e.g. `registry.example.test/lab`),
-  `owner`, optional `blueprint_directories` (paths relative to `config/`
-  searched in order before `platform/blueprints/`; the first directory
-  containing `<project>/` supplies that whole blueprint), and the required role
-  hosts (`otti_server`, `ingress_edge`, `ingress_routing`). `observability` and
-  `builder` are optional documentation roles; `observability` is a fallback
-  for resolving the observability host. Roles refer to host `id`s. Option
-  values and constraints are defined by the JSON Schemas in
+- `instance.yaml`: required `format: 1`, `networks.lan` IPv4 CIDR, and
+  `roles.otti_server` host `id`. Optional fields enable use-case stacks:
+  `networks.mesh` (EasyTier mesh CIDR), DNS `zone` and `owner` (required when
+  `routes.yaml` is present), `public_domain` (defaults to `zone`; used for the
+  edge Alloy regex), `forge` (`git_base` and optional `registry` prefix, no
+  leading or trailing slash, e.g. `registry.example.test/lab`),
+  `blueprint_directories` (paths relative to `config/` searched in order before
+  `platform/blueprints/`; the first directory containing `<project>/` supplies
+  that whole blueprint), and optional role hosts (`ingress_edge` and
+  `ingress_routing`, required when `routes.yaml` is present; `observability` as
+  a fallback for resolving the observability host; `builder`). Roles refer to
+  host `id`s. Option values and constraints are defined by the JSON Schemas in
   `platform/render/schema/`.
 - `hosts.yaml`: the complete host and device list. Every entry has `id` and
   `kind` (`machine`, `vm` or `device`), and may set `alias`, `parent`,
@@ -46,7 +47,7 @@ instance that shows the same schema without real addresses, names or values.
   setting both forms is rejected. Label values on host and native service
   labels containing service references of the form `svc:<host>/...` must
   reference a declared host id.
-- `routes.yaml`: top-level `portal` and `metrics` flags, `session_cookie`
+- `routes.yaml` *(optional; omit if you do not use the public ingress stack)*: top-level `portal` and `metrics` flags, `session_cookie`
   (the Authelia session cookie name), `traefik_label` (the Compose label
   Traefik discovers), optional `wildcard_cert` (default `false`),
   `reserved_hostnames` (short labels under the zone that routes may not use;
@@ -70,7 +71,7 @@ instance that shows the same schema without real addresses, names or values.
   `workload: {project, service}` (the project must declare a workload) to
   attach route labels to that Compose service, and routes may set `label` and
   `note` for the Otti route label alias and note.
-- `probes.yaml`: blackbox probe definitions with `service` and exactly one of
+- `probes.yaml` *(optional; omit if you do not use blackbox probes)*: blackbox probe definitions with `service` and exactly one of
   a direct `host` plus `module`, a `route` whose target host/port and
   `probe_module` are inherited (path/scheme/module may override), or an
   `internal_target` URL with no host. Direct probes accept optional `address`

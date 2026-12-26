@@ -1,0 +1,17 @@
+format: 1
+hosts:
+  - id: lab-01
+    alias: lab
+    kind: machine
+    lan: 192.0.2.10
+    ssh:
+      user: root
+      address: lan
+    deploy:
+      user: root
+      address: lan
+      checkout: /srv/lab
+    otti:
+      server: lan
+      collectors:
+        - type: docker

@@ -90,7 +90,7 @@ class ValidationTest(unittest.TestCase):
         def mutate(directory):
             def update(document):
                 document["zone"] = "bad zone"
-                document.pop("owner")
+                document.pop("roles")
 
             update_yaml_document(directory / "instance.yaml", update)
 
@@ -102,7 +102,7 @@ class ValidationTest(unittest.TestCase):
         message = str(context.exception)
         self.assertIn("instance.yaml", message)
         self.assertIn("$.zone", message)
-        self.assertIn("$: 'owner' is a required property", message)
+        self.assertIn("$: 'roles' is a required property", message)
 
     def test_rejects_missing_route_key(self):
         def mutate(directory):

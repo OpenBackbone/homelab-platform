@@ -72,6 +72,10 @@ def workload_host(config: render_schema.Config, project: str) -> dict:
 
 def find_route(config: render_schema.Config, key: str) -> dict:
     """Return a route by explicit name or, for compose routes, project name."""
+    if config.routes is None:
+        raise render_schema.ConfigError(
+            f"missing route `{key}` (routes.yaml is not configured)"
+        )
     for route in config.routes[constants.ROUTES_KEY]:
         if route[constants.NAME_KEY] == key:
             return route
@@ -112,9 +116,18 @@ def resolve_template_reference(
     """Resolve one {reference} template expression inside workload env."""
     context = f"workload `{project}` env `{key}` reference `{{{reference}}}`"
     if reference == "zone":
+        if "zone" not in config.instance:
+            raise render_schema.ConfigError(
+                f"{context}: instance.yaml has no zone"
+            )
         return config.instance["zone"]
     if reference == "forge.git_base":
-        return config.instance["forge"]["git_base"]
+        git_base = config.instance.get("forge", {}).get("git_base")
+        if not git_base:
+            raise render_schema.ConfigError(
+                f"{context}: instance.yaml has no forge.git_base"
+            )
+        return git_base
     if "." not in reference:
         raise render_schema.ConfigError(f"{context}: unknown reference")
     namespace, rest = reference.split(".", 1)
@@ -199,34 +212,47 @@ def builtin_env_value(
 ) -> str | None:
     """Derive one generic built-in workload environment value."""
     host = workload_host(config, project)
-    zone = config.instance["zone"]
-
-    def lan(project_name: str) -> str:
-        target = workload_host(config, project_name)
-        return require_address(
-            target, constants.LAN_KEY, f"{key} ({project_name} workload)"
-        )
+    zone = config.instance.get("zone")
+    roles = config.instance["roles"]
 
     if key == "HOST_LAN_IP":
         return require_address(host, constants.LAN_KEY, key)
     if key == "HOST_MESH_IP":
         return require_address(host, constants.MESH_KEY, key)
     if key == "ZONE":
+        if zone is None:
+            raise render_schema.ConfigError(
+                f"{key}: instance.yaml has no zone"
+            )
         return zone
     if key == "PORTAL_HOST":
+        if zone is None:
+            raise render_schema.ConfigError(
+                f"{key}: instance.yaml has no zone"
+            )
         return f"login.{zone}"
     if key == "INGRESS_EDGE_HOST":
-        return config.instance["roles"][constants.ROLE_INGRESS_EDGE]
+        if constants.ROLE_INGRESS_EDGE not in roles:
+            raise render_schema.ConfigError(
+                f"{key}: instance.yaml has no role `ingress_edge`"
+            )
+        return roles[constants.ROLE_INGRESS_EDGE]
     if key == "INGRESS_EDGE_IP":
-        edge_host = config.hosts_by_id[
-            config.instance["roles"][constants.ROLE_INGRESS_EDGE]
-        ]
+        if constants.ROLE_INGRESS_EDGE not in roles:
+            raise render_schema.ConfigError(
+                f"{key}: instance.yaml has no role `ingress_edge`"
+            )
+        edge_host = config.hosts_by_id[roles[constants.ROLE_INGRESS_EDGE]]
         return require_address(edge_host, constants.MESH_KEY, key)
     if key == "OTTI_SERVER_HOST":
-        return config.instance["roles"][constants.ROLE_OTTI_SERVER]
+        return roles[constants.ROLE_OTTI_SERVER]
     if key == "OBSERVABILITY_HOST":
         return observability_host(config)["id"]
     if key == "GITEA_HOST":
+        if "gitea" not in config.workloads:
+            raise render_schema.ConfigError(
+                f"{key}: missing workload `gitea`"
+            )
         return config.workloads["gitea"]["host"]
     if key == "PROMETHEUS_URL":
         observability = observability_host(config)
@@ -437,10 +463,15 @@ def add_label_group(services: dict, service_name: str, labels: dict) -> None:
 def build_workload_override_dict(
     config: render_schema.Config, project: str
 ) -> dict | None:
-    """Build one workload's dynamic Otti route and alloy labels."""
+    """Build one workload's dynamic Otti route, alloy and optional mesh override."""
     services: dict[str, dict[str, str]] = {}
+    service_ports: dict[str, list[str]] = {}
     compose_route_project = False
-    for route in config.routes[constants.ROUTES_KEY]:
+    configured_routes = (
+        config.routes[constants.ROUTES_KEY]
+        if config.routes is not None else ()
+    )
+    for route in configured_routes:
         target = route_workload_target(route)
         if target is None or target[0] != project:
             continue
@@ -467,6 +498,23 @@ def build_workload_override_dict(
         traefik_document = render_ingress.build_compose_override(config, project)
         for service_name, service_spec in traefik_document["services"].items():
             add_label_group(services, service_name, service_spec["labels"])
+    if project == constants.OTTI_SERVER_PROJECT:
+        mesh_ip = workload_host(config, project)["addresses"].get(
+            constants.MESH_KEY
+        )
+        if mesh_ip is not None:
+            add_label_group(
+                services,
+                constants.OTTI_SERVER_PROJECT,
+                {
+                    constants.OTTI_SERVER_MESH_URL_LABEL: (
+                        f"http://{mesh_ip}:{constants.OTTI_SERVER_PORT}/"
+                    ),
+                },
+            )
+            service_ports[constants.OTTI_SERVER_PROJECT] = [
+                f"{mesh_ip}:{constants.OTTI_SERVER_PORT}:{constants.OTTI_SERVER_PORT}"
+            ]
     if project == OBSERVABILITY_PROJECT:
         docker_hosts = [
             host for host in config.hosts
@@ -493,14 +541,18 @@ def build_workload_override_dict(
                         host=host["id"], part="note"
                     )
                 ] = note
-    if not services:
+    service_names = sorted(set(services) | set(service_ports))
+    if not service_names:
         return None
-    return {
-        "services": {
-            service_name: {"labels": services[service_name]}
-            for service_name in sorted(services)
-        }
-    }
+    override_services = {}
+    for service_name in service_names:
+        spec: dict[str, object] = {}
+        if service_name in services:
+            spec["labels"] = services[service_name]
+        if service_name in service_ports:
+            spec["ports"] = service_ports[service_name]
+        override_services[service_name] = spec
+    return {"services": override_services}
 
 
 def render_observability_prometheus(config: render_schema.Config) -> str:
@@ -600,7 +652,13 @@ def render_workload_outputs(config: render_schema.Config) -> dict[str, str]:
                 constants.OUTPUT_WORKLOAD_PREFIX + project + "/"
                 + constants.OUTPUT_WORKLOAD_OVERRIDE_FILENAME
             ] = yaml_document_text(override)
-    outputs[constants.OUTPUT_AGENT_PUBLIC_ALLOY] = render_public_alloy(config)
+    if (
+        constants.PUBLIC_DOMAIN_KEY in config.instance
+        or "zone" in config.instance
+    ):
+        outputs[constants.OUTPUT_AGENT_PUBLIC_ALLOY] = render_public_alloy(
+            config
+        )
     if OBSERVABILITY_PROJECT in config.workloads:
         outputs[constants.OUTPUT_OBSERVABILITY_PROMETHEUS] = (
             render_observability_prometheus(config)

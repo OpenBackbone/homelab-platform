@@ -1,7 +1,8 @@
 name: otti-server
 
-# otti-server on its workload host. Published only on the LAN and mesh
-# addresses: no public route, no Caddy/Traefik route, no Authelia.
+# otti-server on its workload host. Published on the LAN address (and the mesh
+# address via rendered compose.override.yaml when the host has one): no public
+# route, no Caddy/Traefik route, no Authelia.
 services:
   otti-server:
     image: ghcr.io/openbackbone/otti-server:0.3.0
@@ -9,12 +10,10 @@ services:
       io.otti.metadata.designation: otti-server
       io.otti.metadata.access_scope: private
       io.otti.metadata.lan_url: http://${HOST_LAN_IP:?}:8787/
-      io.otti.metadata.mesh_url: http://${HOST_MESH_IP:?}:8787/
     pull_policy: missing
     restart: unless-stopped
     ports:
       - "${HOST_LAN_IP:?}:8787:8787"
-      - "${HOST_MESH_IP:?}:8787:8787"
     volumes:
       - /data/otti-server:/var/lib/otti
       - ./config/server.yaml:/etc/otti/server.yaml:ro

@@ -13,14 +13,14 @@ label check and change coordination API.
 | Item | Value |
 | --- | --- |
 | LAN | <http://<workload-lan-ip>:8787> |
-| EasyTier | <http://<mesh-address>:8787> |
+| EasyTier (optional) | <http://<mesh-address>:8787> (added via `compose.override.yaml` when the host has a `mesh` address) |
 | Public route | None: no Caddy/Traefik route and no Authelia entry |
 | Image | `ghcr.io/openbackbone/otti-server:0.3.0` |
 | Data | `/data/otti-server:/var/lib/otti`, owned `65532:65532`, mode `0700` |
 | Health | `GET /v1/meta` |
 
-The container publishes port `8787` only on the LAN and EasyTier host
-addresses. Do not add ingress labels or a public route.
+The container publishes port `8787` on the LAN address (and the EasyTier mesh
+address when configured). Do not add ingress labels or a public route.
 
 ## Layout
 

@@ -1,0 +1,5 @@
+format: 1
+networks:
+  lan: 192.0.2.0/24
+roles:
+  otti_server: lab-01

@@ -41,9 +41,12 @@ Requirements: Python 3.9+ and either [uv](https://docs.astral.sh/uv/) or
    ```sh
    cp -R config.example config
    ```
-   Edit `config/instance.yaml`, `config/hosts.yaml`, `config/routes.yaml`,
-   `config/probes.yaml`, and `config/workloads/*.yaml` for your machines. See
-   [`config.example/README.md`](config.example/README.md) for every field.
+   Edit `config/instance.yaml`, `config/hosts.yaml`, and
+   `config/workloads/*.yaml` for your machines. For a minimal LAN-only setup
+   you can omit `config/routes.yaml`, `config/probes.yaml`, `networks.mesh`,
+   `forge`, `zone`, `owner`, and ingress roles — keep them only for the
+   optional stacks you use. See [`config.example/README.md`](config.example/README.md)
+   for every field.
 2. Render and validate it:
    ```sh
    uv run -q --no-project --with pyyaml --with 'jsonschema>=4.10,<5' \
@@ -136,11 +139,12 @@ otti where svc:<host>/hello/hello
 otti impact <host>
 ```
 
-Then open Otti Dashboard (`http://<dashboard-host-lan-ip>:8099/`):
+If you also installed Otti Dashboard (`http://<dashboard-host-lan-ip>:8099/`):
 
-- In **Status**, find the new service tile under its host and verify it turns `up`.
-- Switch to **Services** or **Ingress** and click the node to inspect its
-  dependencies, routes and blast radius.
+- Switch to **Services** (or **Ingress**, if configured) and click the node to
+  inspect its dependencies, routes and blast radius.
+- If you also run the optional observability stack, check **Status** to watch
+  the new service tile turn `up`.
 
 ### 3. Coordinate a change safely
 
