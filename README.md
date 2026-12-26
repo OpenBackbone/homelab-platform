@@ -13,20 +13,19 @@ tracks the live topology, blast radius and open changes, and
 ```mermaid
 flowchart LR
   Owner[Owner demand] --> Agent[Coding agent or operator]
-  Agent -->|"1. edit config/ and render"| Repo[(Git / Gitea)]
+  Agent -->|"1. edit config/ and render"| Repo[(Git forge, e.g. Gitea)]
   Agent -->|"2. check impact and open change"| Otti[otti-server]
-  Agent -->|"3. apply.py over SSH"| Hosts[Hosts: Compose, ingress, observability]
+  Agent -->|"3. apply.py over SSH"| Hosts[Hosts: Compose workloads]
   Hosts -->|"otti-agent reports"| Otti
-  Otti --> Dash[Otti Dashboard]
-  Hosts -->|"Prometheus + blackbox"| Dash
+  Otti -->|"optional UI"| Dash[Otti Dashboard]
   Dash -->|"status, graph, blast radius"| Owner
 ```
 
 | Repo | Role |
 | --- | --- |
 | [`OpenBackbone/otti`](https://github.com/OpenBackbone/otti) | Live infrastructure graph, blast radius (`otti impact`), change coordination (`otti change`), and the setup skill (`npx skills add OpenBackbone/otti`). |
-| [`OpenBackbone/otti-platform`](https://github.com/OpenBackbone/otti-platform) | This repo: schema validation, artifact renderer (`platform/render/`), SSH deploy runner (`platform/apply/`), ingress, host agents, and generic blueprints. |
-| [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard) | Read-only web UI for the Otti graph, open changes, blast radius, and live Prometheus container/probe status. |
+| [`OpenBackbone/otti-platform`](https://github.com/OpenBackbone/otti-platform) | This repo: schema validation, artifact renderer (`platform/render/`), SSH deploy runner (`platform/apply/`), `otti-server` blueprint, and optional reference stacks. |
+| [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard) | Recommended read-only web UI for the Otti graph, open changes, blast radius, and live container/probe status. |
 | [`OpenBackbone/pudu`](https://github.com/OpenBackbone/pudu) | Optional linter that finds duplicate rules across `AGENTS.md` and skills. |
 
 Instance data lives outside this repository: copy `config.example/` to your own
@@ -83,18 +82,23 @@ npx skills add OpenBackbone/otti
 
 ## First tasks after setup
 
-Before starting, deploy the core stack (`otti-server` and `observability`) by
-adding a `config/workloads/<name>.yaml` file for each blueprint and running
-`apply.py --project <name>`, then install `otti-agent` on your hosts. We also
-recommend installing [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard)
-as your own workload so you can see the live graph and changes in a browser:
+Core prerequisites — deploy `otti-server` (by adding
+`config/workloads/otti-server.yaml` and running `apply.py --project otti-server`)
+and install `otti-agent` on your hosts:
 
 - [`platform/blueprints/otti-server/README.md`](platform/blueprints/otti-server/README.md) — Otti server and token minting.
-- [`platform/blueprints/observability/README.md`](platform/blueprints/observability/README.md) — Prometheus, Loki, Grafana and blackbox probes.
-- [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard) — recommended read-only web UI (run via Docker Compose or your own blueprint overlay).
 - [`platform/otti/README.md`](platform/otti/README.md) — `otti-agent` host enrollment.
 
-Once those are running, walk through these three tasks to exercise the loop.
+Optional use-case stacks (pick whichever fit your lab; none are required to run
+the core platform):
+
+- **Git forge**: self-host Gitea ([`platform/blueprints/gitea/`](platform/blueprints/gitea/)) or use any external Git host.
+- **Web UI**: install [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard) as your own workload (Docker Compose or an overlay blueprint) to view the graph and open changes in a browser.
+- **Observability**: Prometheus, Loki, Grafana and blackbox probes ([`platform/blueprints/observability/README.md`](platform/blueprints/observability/README.md)) if you want metrics, logs and live container status in Otti Dashboard.
+- **Public ingress**: Traefik, Caddy and Authelia MFA ([`platform/ingress/`](platform/ingress/)) if you expose services to the internet.
+
+Once `otti-server` and at least one `otti-agent` are running, walk through
+these three tasks to exercise the loop.
 
 ### 1. Deploy a service
 
@@ -164,9 +168,9 @@ otti change close <change-id>
 | --- | --- |
 | `platform/render/` | Schema validation and config rendering. |
 | `platform/apply/` | Generic SSH deploy runner, bundles, Otti client and transport. |
-| `platform/blueprints/` | Generic workload blueprints (`gitea`, `observability`, `otti-server`). |
-| `platform/ingress/` | Traefik routing, Caddy edge and Authelia authentication. |
-| `platform/agents/` | Host agents: EasyTier and observability Alloy. |
+| `platform/blueprints/` | Core `otti-server` blueprint plus optional use-case blueprints (`gitea`, `observability`). |
+| `platform/ingress/` | Optional public ingress use case: Traefik routing, Caddy edge and Authelia MFA. |
+| `platform/agents/` | Optional host agents: EasyTier mesh and observability Alloy. |
 | `platform/otti/` | Otti agent installation and refresh helpers. |
 | `config.example/` | Synthetic `example.com` instance config and config reference. |
 | `tests/` | Offline platform tests against `config.example/` and synthetic fixtures. |
